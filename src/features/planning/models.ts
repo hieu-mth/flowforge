@@ -17,7 +17,6 @@ export interface Goal {
   id: string
   name: string
   target: number
-  saved: number
   /** YYYY-MM-DD, không bắt buộc */
   deadline?: string
 }
@@ -42,11 +41,11 @@ export const isGoal = (v: unknown): v is Goal =>
   typeof v.id === 'string' &&
   typeof v.name === 'string' &&
   isAmount(v.target) &&
-  (v.saved === 0 || isAmount(v.saved)) &&
   (v.deadline === undefined || typeof v.deadline === 'string')
 
 /** Số tiền cần để dành mỗi tháng để kịp hạn (tính cả tháng hiện tại) */
-export function monthlyNeeded(goal: Goal, todayIso: string): number | null {
+// saved được tính từ thu chi, không lưu trong mục tiêu
+export function monthlyNeeded(goal: Goal & { saved: number }, todayIso: string): number | null {
   const left = goal.target - goal.saved
   if (!goal.deadline || left <= 0 || goal.deadline < todayIso) return null
   const [y1, m1] = todayIso.split('-').map(Number)
