@@ -15,7 +15,7 @@ class Repository{
  get=()=>this.state
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
  private publish(s:StoreState){this.state=s;for(const l of this.listeners)l()}
- private accept(doc:Document){if(doc.revision>=this.state.doc.revision||this.state.status!=='ready')this.publish({status:'ready',doc,error:'',warning:this.state.warning})}
+ private accept(doc:Document){if(doc.revision>=this.state.doc.revision||this.state.status!=='ready'){this.rawRecovery=doc;this.publish({status:'ready',doc,error:'',warning:this.state.warning})}}
  init=async()=>{
   if(this.opening)return this.opening
   this.opening=(async()=>{
@@ -25,20 +25,41 @@ class Repository{
     open.onupgradeneeded=()=>{const db=open.result;db.createObjectStore(STORE);db.createObjectStore(HISTORY,{keyPath:'id'})}
     const db=await request(open);this.db=db
     db.onversionchange=()=>{db.close();this.opening=undefined;this.db=undefined;this.publish({...this.state,status:'error',error:'Dữ liệu đã thay đổi phiên bản. Hãy tải lại trang.'})}
-    const tx=db.transaction([STORE,HISTORY],'readwrite'),done=finished(tx);void done.catch(()=>{})
-    let doc:unknown=await request(tx.objectStore(STORE).get('active'))
-    if(doc===undefined){doc=makeDocument(migrateLegacy(localStorage));tx.objectStore(STORE).put(doc,'active')}
-    if(!isDocument(doc)){this.rawRecovery=doc;tx.abort();throw Error('Bản dữ liệu không hợp lệ. Không tự xóa hay ghi đè dữ liệu.')}
-    await this.daily(tx.objectStore(HISTORY),doc)
-    await done;this.accept(doc)
+    // Read/initialize the active store independently of optional snapshot writes.
+    // A quota failure in history must not prevent opening or exporting a valid ledger.
+    const tx=db.transaction(STORE,'readwrite'),done=finished(tx);void done.catch(()=>{})
+    let doc:unknown
+    try{
+     doc=await request(tx.objectStore(STORE).get('active'))
+     this.rawRecovery=doc??null
+     if(doc===undefined){doc=makeDocument(migrateLegacy(localStorage));this.rawRecovery=doc;tx.objectStore(STORE).put(doc,'active')}
+     if(!isDocument(doc))throw Error('Bản dữ liệu không hợp lệ. Không tự xóa hay ghi đè dữ liệu.')
+     await done
+    }catch(error){try{tx.abort()}catch{/* already finished */};await done.catch(()=>{});throw error}
+    this.accept(doc)
+    try{await this.snapshotOnOpen(db)}catch{this.publish({...this.state,warning:'Không tạo được bản sao tự động. Hãy tải bản sao ra file.'})}
     this.channel?.close()
     if(typeof BroadcastChannel!=='undefined'){this.channel=new BroadcastChannel(DB);this.channel.onmessage=()=>{void this.refresh()}}
-    window.addEventListener('focus',this.refresh)
-    window.addEventListener('storage',this.legacyChanged)
-    document.addEventListener('visibilitychange',this.refresh)
+    window.removeEventListener('focus',this.refresh);window.addEventListener('focus',this.refresh)
+    window.removeEventListener('storage',this.legacyChanged);window.addEventListener('storage',this.legacyChanged)
+    document.removeEventListener('visibilitychange',this.refresh);document.addEventListener('visibilitychange',this.refresh)
    }catch(e){this.db?.close();this.db=undefined;this.opening=undefined;this.publish({...this.state,status:'error',error:e instanceof Error?e.message:'Không mở được kho dữ liệu.'})}
   })()
   return this.opening
+ }
+ private async snapshotOnOpen(db:IDBDatabase){
+  // Read the latest active record within the same transaction so another tab's
+  // newer revision cannot be replaced by a stale daily snapshot.
+  const tx=db.transaction([STORE,HISTORY],'readwrite'),done=finished(tx);void done.catch(()=>{})
+  try{
+   const current=await request(tx.objectStore(STORE).get('active'))
+   if(!isDocument(current))throw Error('Kho dữ liệu thay đổi trong lúc mở.')
+   await this.daily(tx.objectStore(HISTORY),current)
+   await done;this.accept(current)
+  }catch{
+   try{tx.abort()}catch{/* already finished */};await done.catch(()=>{})
+   this.publish({...this.state,warning:'Không tạo được bản sao tự động. Dữ liệu chính vẫn có thể đọc; hãy tải bản sao ra file trước khi tiếp tục.'})
+  }
  }
  private async daily(store:IDBObjectStore,doc:Document){
   const id='daily-'+today()
@@ -53,6 +74,7 @@ class Repository{
   for(const key of [...dayKeys.slice(dailyMax),...changeKeys.slice(changeMax)])store.delete(key)
  }
  private legacyChanged=(e:StorageEvent)=>{if(e.key===null||legacyKeys.includes(e.key as typeof legacyKeys[number]))this.publish({...this.state,warning:'Có tab hoặc bản FlowForge cũ thay đổi dữ liệu localStorage. Đóng bản cũ; kho chính mới không tự hợp nhất để tránh ghi đè.'})}
+ verifiedRecovery=()=>isDocument(this.rawRecovery)?this.rawRecovery:null
  recoveryRaw=()=>({legacy:Object.fromEntries(legacyKeys.map(k=>{try{return [k,localStorage.getItem(k)]}catch{return [k,'Không đọc được khóa lưu trữ']}})),invalidDocument:this.rawRecovery})
  async recover(raw:unknown){
   const data=parseBackup(raw)
@@ -86,7 +108,7 @@ class Repository{
    history.put({id:'change-'+current.revision,createdAt:new Date().toISOString(),reason,doc:current,kind:'change'} satisfies Snapshot)
    store.put(next,'active');await this.daily(history,next);await done
    this.accept(next);this.channel?.postMessage(next.revision);return next
-  }catch(error){try{tx.abort()}catch{/* already completed */};await done.catch(()=>{});await this.refresh();throw error}
+  }catch(error){try{tx.abort()}catch{/* already completed */};await done.catch(()=>{});await this.refresh();if(error instanceof DOMException&&error.name==='QuotaExceededError')this.publish({...this.state,warning:'Không đủ dung lượng lưu. Bản chính trước đó được giữ nguyên; tải bản sao ra file.'});throw error}
  }
  async replace(raw:unknown,expectedRevision:number){return this.mutate('Khôi phục dữ liệu',draft=>{Object.assign(draft,parseBackup(raw,draft))},expectedRevision)}
  async snapshots():Promise<SnapshotMeta[]>{

@@ -2,7 +2,7 @@ import {useEffect,useState,type ChangeEvent} from 'react'
 import {DatabaseBackup,Download,History,Upload,ShieldCheck} from 'lucide-react'
 import {repository,type SnapshotMeta} from './repository'
 import {useLedger} from './useLedger'
-import {downloadJson} from './download'
+import {downloadJson,readBackupFile} from './download'
 import {parseBackup,preview} from './schema'
 import {confirmDialog} from '../../utils/confirmDialog'
 export function DataCenter(){
@@ -18,7 +18,7 @@ export function DataCenter(){
  function prepare(raw:unknown,title:string){
   try{const data=parseBackup(raw,doc.data);setPending({raw,revision:doc.revision,preview:preview(data),title});setError('')}catch(e){setError(e instanceof Error?e.message:'Không đọc được bản sao.')}
  }
- async function pick(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>20_000_000)throw Error('File lớn hơn 20 MB.');prepare(JSON.parse(await file.text()),file.name)}catch(e){setError(e instanceof Error?e.message:'File không hợp lệ.')}}
+ async function pick(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value='';if(!file)return;try{const result=await readBackupFile(file);if(result)prepare(result.raw,file.name)}catch(e){setError(e instanceof Error?e.message:'File không hợp lệ.')}}
  async function apply(){if(!pending||busy)return
   if(!await confirmDialog({title:'Khôi phục toàn bộ dữ liệu',message:'Thay thế bản đang hoạt động. Hệ thống giữ bản cũ trong lịch sử; nên tải bản sao ra file trước.',confirmText:'Khôi phục'}))return
   setBusy(true)

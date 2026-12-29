@@ -346,3 +346,16 @@ dialog.confirm form{display:flex;justify-content:flex-end;gap:8px}
 }
 .storage-warning{padding:9px 16px;background:var(--warning-bg);color:var(--warning-text);font-size:.87rem}
 @media(max-width:620px){.editor-table.debt-table,.editor-table.budget-table{min-width:0}}
+
+/* Keep unsaved actions reachable during lengthy mobile edits. */
+.forecast-scroll-hint{display:none}
+.table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:920px){
+ .finance-top.dirty-toolbar{position:sticky;top:57px;z-index:4;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+ .forecast-scroll-hint{display:block}
+}
+@media(max-width:620px){
+ .editor-table.wedding-table,.editor-table.gold-table{min-width:0}
+ .editor-table td:last-child{display:flex;gap:6px;justify-self:stretch;justify-content:flex-end;flex-wrap:wrap}
+ .finance-top.dirty-toolbar{top:57px}
+}

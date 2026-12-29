@@ -18,15 +18,15 @@ export function DebtView(props:Pick<FinanceViewModel,'p'|'f'|'debt'|'outstanding
    </div>
    <Section title="Thẻ tín dụng ưu tiên" icon={<CreditCard size={18}/>}>
     <div className="fields">
-     <TextField label="Tên thẻ" value={p.cardName} onChange={v=>set('cardName',v)}/>
+     <TextField label="Tên thẻ" value={p.cardName} onChange={v=>{set('cardName',v);set('cardVerified',false);set('cardMinimumConfirmed',false)}}/>
      <MoneyField label="Dư nợ đầu kỳ dự phóng" value={p.cardBalance} onChange={v=>{setPlan({...p,cardBalance:v,cardVerified:false});setNotice('')}}/>
      <UnitField label="Lãi suất năm (%) tham chiếu" value={p.cardApr} max={100} step={0.1} onChange={v=>set('cardApr',v)}/>
      <TextField label="Ngày ghi nhận dư nợ" type="date" value={p.cardAsOf} onChange={v=>{set('cardAsOf',v);set('cardVerified',false)}}/>
-     <MoneyField label="Tối thiểu kỳ sao kê" value={p.cardMinimum} onChange={v=>set('cardMinimum',v)}/>
-     <TextField label="Hạn thanh toán tối thiểu" type="date" value={p.cardMinimumDue} onChange={v=>set('cardMinimumDue',v)}/>
+     <MoneyField label="Tối thiểu kỳ sao kê" value={p.cardMinimum} onChange={v=>{set('cardMinimum',v);set('cardMinimumConfirmed',false)}}/>
+     <TextField label="Hạn thanh toán tối thiểu" type="date" value={p.cardMinimumDue} onChange={v=>{set('cardMinimumDue',v);set('cardMinimumConfirmed',false)}}/>
     </div>
-    <label className="check"><input type="checkbox" checked={p.cardVerified} onChange={e=>set('cardVerified',e.target.checked)}/> Đã xác nhận dư nợ tại mốc đầu kỳ</label>
-    <label className="check"><input type="checkbox" checked={p.cardMinimumConfirmed} onChange={e=>set('cardMinimumConfirmed',e.target.checked)}/> Đã xác nhận ngân hàng nhận khoản tối thiểu</label>
+    <label className="check"><input type="checkbox" checked={p.cardVerified} disabled={!p.cardAsOf&&!p.cardVerified} onChange={e=>set('cardVerified',e.target.checked)}/> Đã xác nhận dư nợ tại mốc đầu kỳ</label>
+    <label className="check"><input type="checkbox" checked={p.cardMinimumConfirmed} disabled={(!p.cardMinimumDue||!p.cardMinimum)&&!p.cardMinimumConfirmed} onChange={e=>set('cardMinimumConfirmed',e.target.checked)}/> Đã xác nhận ngân hàng nhận khoản tối thiểu</label>
     <label className="field">Ghi chú nguồn và giả định<textarea value={p.sourceNote} maxLength={1000} onChange={e=>set('sourceNote',e.target.value)}/></label>
     <div className="finance-toolbar"><small>Thanh toán thẻ đã ghi sau ngày sao kê: {money(cardRecorded)}. Không tự trừ lần nữa vào dư nợ xác nhận.</small><button disabled={dirty||saving} onClick={()=>setRecord({kind:'card',reference:'',label:'Ghi thanh toán '+p.cardName,amount:0})}>Ghi thanh toán thẻ</button></div>
     <p className="finance-note">Khoản tối thiểu chưa xác nhận được ưu tiên trước đệm, là một phần khoản trả thẻ. Lãi dự phóng = dư đầu kỳ × APR/12; thực tế có thể tính theo ngày. Không tự cộng khoản tối thiểu vào dư nợ. Không có giao dịch mới trong dự báo.</p>

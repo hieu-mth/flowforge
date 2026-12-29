@@ -3,7 +3,7 @@ import type { Transaction } from '../../types/transaction'
 import { expenseByCategory, summarize } from '../transactions/calculations'
 import { formatCurrency } from '../../utils/formatCurrency'
 import {useLedger} from '../storage/useLedger'
-import {budgetTotals} from '../finance/model'
+import {monthlyBudget} from '../finance/model'
 import {safeAllowance} from '../finance/reconciliation'
 import {budgetReport} from '../finance/overview'
 import { useStoredList } from '../../utils/useStored'
@@ -16,9 +16,9 @@ export function Insights({ all }: { all: Transaction[] }) {
   const limits = useStoredList('flowforge.limits', isCategoryLimit)
   const recurring = useStoredList('flowforge.recurring', isRecurring)
   const {doc}=useLedger()
-  const budget=doc.data.plan?budgetTotals(doc.data.plan).total:doc.data.budget
   const now = today()
   const month = now.slice(0, 7)
+  const budget=doc.data.plan?monthlyBudget(doc.data.plan,month).total:doc.data.budget
   const current = all.filter((t) => t.date.startsWith(month))
   const allowance = dailyAllowance(all, recurring.items, budget, now)
   const safe=safeAllowance(doc.data,now)
@@ -26,7 +26,7 @@ export function Insights({ all }: { all: Transaction[] }) {
   const spent = new Map(expenseByCategory(current))
 
   const warnings: string[] = []
-  if (budget && (report?.matched??summarize(current).expense) > budget) warnings.push('Đã vượt ngân sách tháng.')
+  if ((doc.data.plan||budget>0) && (report?.matched??summarize(current).expense) > budget) warnings.push('Đã vượt ngân sách tháng.')
   for (const { id, limit } of (doc.data.plan?doc.data.plan.budgets.map(b=>({id:b.name,limit:b.cap})):limits.items)) {
     const used=report?.rows.find(r=>r.name===id)?.spent??spent.get(id)??0
     if (used > limit) warnings.push(`${id} vượt hạn mức ${formatCurrency(used - limit)}.`)
@@ -47,8 +47,8 @@ export function Insights({ all }: { all: Transaction[] }) {
   return (
     <div className="grid wide">
       <section className="card">
-        <h2>Còn được chi mỗi ngày</h2>
-        {safe!==null?(safe.ready?<><strong className={safe.remaining<0?'big bad':'big'}>{formatCurrency(safe.perDay)}</strong><p className="caption">Ước tính còn chi/ngày sau nghĩa vụ, tối thiểu thẻ, khoản định kỳ và đệm. Tiền thực có tính từ mốc đã xác nhận, không cộng lương chưa nhận.</p><small>Tiền thanh toán: {formatCurrency(safe.cash)} · dư nghĩa vụ: {formatCurrency(safe.mandatory)}</small></>:<p className="empty">Chưa đủ số dư thực tế để đề xuất mức chi an toàn. <a href="#/doi-soat">Đối soát tháng</a> hoặc xác nhận tiền thanh toán đầu kỳ.</p>):allowance.hasLimit?<><strong className="big">{formatCurrency(allowance.perDay)}</strong><p className="caption">Ước tính theo hạn mức, không xác nhận khả năng chi vì chưa có kế hoạch nghĩa vụ.</p></>:<p className="empty">Ghi thu chi hoặc thiết lập kế hoạch tài chính.</p>}
+        <h2>Còn được chi thêm mỗi ngày</h2>
+        {safe!==null?(safe.ready?<><strong className={safe.remaining<0?'big bad':'big'}>{formatCurrency(safe.perDay)}</strong><p className="caption">Ước tính còn chi/ngày sau nghĩa vụ, tối thiểu thẻ, khoản định kỳ, phần chi cố định chưa ghi và đệm. Tiền thực có tính từ mốc đã xác nhận, không cộng lương chưa nhận.</p><small>Tiền thanh toán: {formatCurrency(safe.cash)} · dư nghĩa vụ: {formatCurrency(safe.mandatory)} · trần cố định chưa dành: {formatCurrency(safe.fixedPending)}</small></>:<p className="empty">Chưa đủ số dư thực tế để đề xuất mức chi an toàn. <a href="#/doi-soat">Đối soát tháng</a> hoặc xác nhận tiền thanh toán đầu kỳ.</p>):allowance.hasLimit?<><strong className="big">{formatCurrency(allowance.perDay)}</strong><p className="caption">Ước tính theo hạn mức, không xác nhận khả năng chi vì chưa có kế hoạch nghĩa vụ.</p></>:<p className="empty">Ghi thu chi hoặc thiết lập kế hoạch tài chính.</p>}
       </section>
       <section className="card">
         <h2>Cần chú ý</h2>
