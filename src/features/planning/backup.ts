@@ -1,3 +1,4 @@
+import { PLAN_KEY, isFinancePlan, readPlan } from '../finance/model'
 import type { Transaction } from '../../types/transaction'
 import { isTransaction } from '../transactions/calculations'
 import { isCategoryLimit, isGoal, isRecurring } from './models'
@@ -22,6 +23,8 @@ export function exportBackup() {
   const data: Record<string, unknown> = {}
   for (const key of NUMBER_KEYS) data[key] = Number(localStorage.getItem(key)) || 0
   for (const key of Object.keys(LISTS)) data[key] = JSON.parse(localStorage.getItem(key) ?? '[]')
+  const plan = readPlan()
+  if (plan) data[PLAN_KEY] = plan
   download('so-chi-tieu-backup.json', JSON.stringify(data, null, 2), 'application/json')
 }
 
@@ -32,8 +35,23 @@ export function importBackup(text: string) {
     const list = data?.[key]
     if (!Array.isArray(list) || !list.every((item) => isItem(item))) throw new Error('File không hợp lệ')
   }
-  for (const key of Object.keys(LISTS)) localStorage.setItem(key, JSON.stringify(data[key]))
-  for (const key of NUMBER_KEYS) localStorage.setItem(key, String(Number(data[key]) || 0))
+  if (data[PLAN_KEY] !== undefined && !isFinancePlan(data[PLAN_KEY])) throw new Error('Kế hoạch không hợp lệ')
+  const changes = new Map<string, string>()
+  for (const key of Object.keys(LISTS)) changes.set(key, JSON.stringify(data[key]))
+  for (const key of NUMBER_KEYS) {
+    const n = data[key] ?? 0
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) throw new Error('Số tiền không hợp lệ')
+    changes.set(key, String(n))
+  }
+  if (data[PLAN_KEY] !== undefined) changes.set(PLAN_KEY, JSON.stringify(data[PLAN_KEY]))
+  const previous = new Map([...changes.keys()].map(key => [key, localStorage.getItem(key)]))
+  try { for (const [key, value] of changes) localStorage.setItem(key, value) }
+  catch (error) {
+    for (const [key, value] of previous) {
+      try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value) } catch { /* retain original error */ }
+    }
+    throw error
+  }
 }
 
 /** Ô bắt đầu bằng = + - @ được thêm dấu ' để Excel không chạy công thức */

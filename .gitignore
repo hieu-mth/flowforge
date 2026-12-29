@@ -144,3 +144,9 @@ vite.config.ts.timestamp-*
 
 # Local overrides
 *.local
+
+# Personal financial data exports
+*ke-hoach-ca-nhan.json
+*ke-hoach-rieng-tu.json
+so-chi-tieu-backup.json
+giao-dich.csv
