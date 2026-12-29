@@ -7,6 +7,7 @@ import { MoneyInput } from '../features/transactions/MoneyInput'
 import { CATEGORIES } from '../features/transactions/categories'
 import { CategoryIcon } from '../features/transactions/CategoryIcon'
 import { expenseByCategory, summarize } from '../features/transactions/calculations'
+import { confirmDialog } from '../utils/confirmDialog'
 import { formatCurrency } from '../utils/formatCurrency'
 import { useStoredList } from '../utils/useStored'
 
@@ -98,7 +99,9 @@ export function Plan({ month, visible, onAdd }: Props) {
                   >
                     {paid ? <><Check size={16} aria-hidden="true" /> Đã ghi</> : 'Ghi nhận'}
                   </button>
-                  <button type="button" className="remove" aria-label={`Xóa ${r.name}`} onClick={() => confirm(`Xóa khoản định kỳ ${r.name}?`) && recurring.remove(r.id)}>
+                  <button type="button" className="remove" aria-label={`Xóa ${r.name}`} onClick={async () => {
+                    if (await confirmDialog({ title: 'Xóa khoản định kỳ', message: `Xóa ${r.name}?` })) recurring.remove(r.id)
+                  }}>
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </li>
