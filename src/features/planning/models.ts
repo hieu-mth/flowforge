@@ -10,6 +10,7 @@ export interface Recurring {
   id: string
   name: string
   category: string
+  budgetId?: string
   amount: number
   day: number
 }
@@ -33,6 +34,7 @@ export const isRecurring = (v: unknown): v is Recurring =>
   typeof v.id === 'string' && v.id.trim().length>0 &&
   typeof v.name === 'string' && v.name.trim().length>0 &&
   typeof v.category === 'string' && v.category.trim().length>0 &&
+  (v.budgetId===undefined||(typeof v.budgetId==='string'&&!!v.budgetId.trim())) &&
   isAmount(v.amount) &&
   isAmount(v.day) &&
   v.day <= 31

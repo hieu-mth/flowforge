@@ -1,5 +1,5 @@
 export type BudgetLine = { id: string; name: string; group: 'fixed' | 'flexible'; cap: number; previous: number | null; dueDay?: number }
-export type Bill = { id: string; lender: string; due: string; amount: number; paid: boolean; paidAmount?: number; dueEstimated?: boolean }
+export type Bill = { id: string; lender: string; due: string; amount: number; paid: boolean; paidAmount?: number; paidDate?: string; dueEstimated?: boolean }
 export type GoldPurchase = { id: string; date: string; units: number; unitPrice: number }
 export type WeddingLine = { id: string; name: string; original: number; alternative: number; actual: number | null }
 export type FinancePlan = {
@@ -64,7 +64,7 @@ function isBudget(x: unknown): x is BudgetLine {
   return obj(x) && nonempty(x.id) && nonempty(x.name) && (x.group === 'fixed' || x.group === 'flexible') && isMoney(x.cap) && (x.previous === null || isMoney(x.previous)) && (x.dueDay===undefined||day(x.dueDay))
 }
 function isBill(x: unknown): x is Bill {
-  return obj(x) && nonempty(x.id) && nonempty(x.lender) && isDate(x.due) && isMoney(x.amount) && x.amount > 0 && typeof x.paid === 'boolean' && (x.paidAmount === undefined || (isMoney(x.paidAmount) && x.paidAmount <= x.amount && x.paid === (x.paidAmount === x.amount))) && (x.dueEstimated === undefined || typeof x.dueEstimated === 'boolean')
+  return obj(x) && nonempty(x.id) && nonempty(x.lender) && isDate(x.due) && isMoney(x.amount) && x.amount > 0 && typeof x.paid === 'boolean' && (x.paidAmount === undefined || (isMoney(x.paidAmount) && x.paidAmount <= x.amount && x.paid === (x.paidAmount === x.amount))) && (x.paidDate===undefined||x.paidDate===''||isDate(x.paidDate)) && (x.dueEstimated === undefined || typeof x.dueEstimated === 'boolean')
 }
 function isGoldPurchase(x: unknown): x is GoldPurchase {
   return obj(x) && nonempty(x.id) && isDate(x.date) && validGoldUnits(x.units) && x.units > 0 && isMoney(x.unitPrice) && x.unitPrice > 0 && Number.isSafeInteger(goldValue(x.units,x.unitPrice)) && goldValue(x.units,x.unitPrice)>0
@@ -101,6 +101,8 @@ const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0
 /** Older backups use only paid; new records can represent a verified partial payment. */
 export const billPaidAmount = (b: Bill): number => b.paid ? b.amount : Math.min(b.amount, b.paidAmount ?? 0)
 export const billRemaining = (b: Bill): number => Math.max(0,b.amount-billPaidAmount(b))
+/** Manual payment date is optional for old plans. Only verified pre-opening payments are excluded from in-period bills. */
+export const scheduledBillAmount=(b:Bill,startMonth:string)=>b.due.slice(0,7)<startMonth?billRemaining(b):Math.max(0,b.amount-(b.paidDate&&b.paidDate<startMonth+'-01'?billPaidAmount(b):0))
 export function budgetTotals(p: FinancePlan) {
   const fixed = sum(p.budgets.filter(x=>x.group==='fixed'), x=>x.cap)
   const flexible = sum(p.budgets.filter(x=>x.group==='flexible'), x=>x.cap)
@@ -129,8 +131,8 @@ export function forecast(p: FinancePlan, horizon = 36) {
     const income = p.salary + (month === p.bonusMonth ? p.bonus : 0)
     const {fixed,flexible}=monthlyBudget(p,month)
     // Kỳ trước tháng bắt đầu chưa trả vẫn phải có nguồn tiền; kỳ đã trả trước mốc không cộng lại.
-    const due = p.bills.filter(b=>b.due.slice(0,7)===month || (i===0 && b.due.slice(0,7)<month && billRemaining(b)>0))
-    const installments = sum(due,b=>b.due.slice(0,7)<month?billRemaining(b):b.amount)
+    const due = p.bills.filter(b=>(b.due.slice(0,7)===month || (i===0 && b.due.slice(0,7)<month))&&scheduledBillAmount(b,p.startMonth)>0)
+    const installments = sum(due,b=>scheduledBillAmount(b,p.startMonth))
     const cardOpening = balance
     const interest = Math.round(cardOpening*p.cardApr/1200)
     const workingOpening=workingCash
@@ -166,7 +168,7 @@ export function forecast(p: FinancePlan, horizon = 36) {
     if (arrears===0 && balance===0 && purchaseTicks>0 && price>0 && fund-goldCost>=price) {
       goldBuy=purchase; goldUnits=(goldTicks(goldUnits)+purchaseTicks)/100; goldCost+=price
     }
-    const futureBills = sum(p.bills.filter(b=>b.due.slice(0,7)>month),b=>b.amount)
+    const futureBills = sum(p.bills.filter(b=>b.due.slice(0,7)>month),b=>scheduledBillAmount(b,p.startMonth))
     rows.push({month,income,fixed,flexible,installments,due,workingOpening,workingUsed:fromWorking+fromWorkingMinimum,workingClosing:workingCash,cardOpening,interest,minimumDue,minimumPaid,minimumShortfall,cardPayment,cardClosing:balance,bufferContribution,reserve,contribution,fund,
       goldBuy,goldUnits,goldCost,cash:fund-goldCost,debt:balance+futureBills,shortfall,arrears,arrearsPayment})
   }
@@ -175,10 +177,11 @@ export function forecast(p: FinancePlan, horizon = 36) {
   const beforeWedding=rows.filter(r=>r.month<cutoff)
   // A valid old plan may have a historical target. Keep it intact, but never present today's opening balance as a historical projection.
   const weddingFund=pastCutoff?0:beforeWedding.at(-1)?.fund??p.openingCash+p.openingGoldCost
-  const targetConfigured=p.goalMode==='gold'?p.goldUnits>0:wedding.target>0
+  const targetUnpriced=p.goldPrice===0&&p.goldUnits>0&&(p.goalMode!=='gold'||p.openingGoldUnits<p.goldUnits)
+  const targetConfigured=!targetUnpriced&&(p.goalMode==='gold'?p.goldUnits>0:wedding.target>0)
   const targetMonth=targetConfigured?(rows.find(r=>p.goalMode==='gold'?r.goldUnits>=p.goldUnits:r.fund>=wedding.target)?.month??null):null
   const goldAtCutoff=pastCutoff?0:beforeWedding.at(-1)?.goldUnits??p.openingGoldUnits
   const cardClear=p.cardBalance===0?null:rows.find(r=>r.cardClosing===0)?.month??null
-  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,goldValue(Math.max(0,(goldTicks(p.goldUnits)-goldTicks(goldAtCutoff))/100),p.goldPrice)-(pastCutoff?0:beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,pastCutoff,targetConfigured,
+  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,goldValue(Math.max(0,(goldTicks(p.goldUnits)-goldTicks(goldAtCutoff))/100),p.goldPrice)-(pastCutoff?0:beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,pastCutoff,targetConfigured,targetUnpriced,
     covered:!pastCutoff&&cutoff<=monthAdd(p.startMonth,rows.length),shortfall:rows.some(r=>r.shortfall>0||r.minimumShortfall>0)}
 }

@@ -30,3 +30,10 @@ test('a recurring item cannot create two actual payments in the same month',()=>
  assert.ok(!isLedgerData(d))
  d.transactions[1].date='2027-02-01';assert.ok(isLedgerData(d))
 })
+
+test('backup cannot lock a period that was still in the future at receipt time',()=>{
+ const d=emptyData();d.closes=[{month:'2098-01',opening:1,closing:1,income:0,expense:0,closedAt:'2026-12-30T00:00:00Z'}]
+ assert.equal(isLedgerData(d),false)
+ d.closes[0].month='2026-12';d.closes[0].closedAt='2026-12-31T17:00:00Z'
+ assert.equal(isLedgerData(d),true) // midnight January 1 in Vietnam
+})

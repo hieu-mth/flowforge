@@ -45,3 +45,23 @@ test('minimum shortfall remains in the required cash stress through the rest of 
  const f=forecast(p,2);assert.equal(f.rows[0].minimumShortfall,500_000)
  const l=liquidityForecast(p,f.rows);assert.ok(l.ready);assert.equal(l.months[0].gap,500_000);assert.equal(l.months[0].firstGap,'2027-01-20');assert.equal(l.months[1].gap,0)
 })
+test('missing gold price does not report a fully funded target',()=>{
+ const p={...blankPlan('2027-01-01'),goldUnits:5,salary:10_000_000}
+ const f=forecast(p);assert.equal(f.targetUnpriced,true);assert.equal(f.targetConfigured,false);assert.equal(f.targetMonth,null)
+ const wedding=forecast({...p,goalMode:'wedding',wedding:[{id:'w',name:'Mẫu',original:1,alternative:1,actual:null}]});assert.equal(wedding.targetUnpriced,true);assert.equal(wedding.targetConfigured,false)
+ const owned=forecast({...p,openingGoldUnits:5});assert.equal(owned.targetUnpriced,false);assert.equal(owned.targetConfigured,true)
+})
+test('confirmed manual prepaid and linked prepaid share one schedule without double deduction',async()=>{
+ const {deriveForecastBills,recordBillPayment}=await import('../src/features/finance/reconciliation.ts')
+ const p={...blankPlan('2027-02-01'),workingOpeningCash:1_000_000,bills:[{id:'b',lender:'Mẫu',due:'2027-03-10',amount:900_000,paid:false,paidAmount:200_000,paidDate:'2027-01-05'}]}
+ const d={...emptyData(),plan:p};recordBillPayment(d,'b',100_000,'2027-01-10','linked','2027-01-20');assert.ok(isLedgerData(d))
+ const withLinks={...p,bills:deriveForecastBills(p,d.transactions)}
+ const f=forecast(withLinks,2);assert.equal(f.rows[0].debt,600_000);assert.equal(f.rows[1].installments,600_000)
+ const l=liquidityForecast(withLinks,f.rows);assert.ok(l.ready);assert.equal(l.months[1].end,400_000)
+ const unknown={...p,bills:[{...p.bills[0],paidDate:undefined}]};assert.equal(forecast(unknown,2).rows[1].installments,900_000)
+})
+test('recurring budget identity survives category rename without double reserve',()=>{
+ const p={...blankPlan('2027-01-01'),workingOpeningCash:6000,budgets:[{id:'fixed',name:'Tên mới',group:'fixed' as const,cap:3000,previous:null},{id:'flex',name:'Khác',group:'flexible' as const,cap:1000,previous:null}]}
+ const d={...emptyData(),plan:p,recurring:[{id:'r',name:'Mẫu',category:'Tên cũ',budgetId:'fixed',amount:1000,day:1}]}
+ assert.ok(isLedgerData(d));const a=safeAllowance(d,'2027-01-01');assert.ok(a?.ready);assert.equal(a.fixedPending,2000);assert.equal(a.remaining,1000)
+})
