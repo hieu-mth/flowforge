@@ -3,6 +3,7 @@ import type { Transaction, TransactionType } from '../../types/transaction'
 import { today } from '../../utils/date'
 import { CATEGORIES } from './categories'
 import { CategoryIcon } from './CategoryIcon'
+import { readPlan } from '../finance/model'
 import { MoneyInput } from './MoneyInput'
 
 interface Props {
@@ -20,7 +21,10 @@ export function TransactionForm({ onSubmit, initial, onCancel }: Props) {
   const [category, setCategory] = useState(initial?.category ?? CATEGORIES.expense[0])
   const [date, setDate] = useState(initial?.date ?? today)
   const [note, setNote] = useState(initial?.note ?? '')
-  const valid = amount > 0 && date !== ''
+  const valid = amount > 0 && date !== '' && category.trim() !== ''
+  let custom: string[] = []
+  try { custom = readPlan()?.budgets.map(b=>b.name) ?? [] } catch { /* existing categories remain usable */ }
+  const categories = [...new Set([...CATEGORIES[type], ...(type==='expense'?custom:[]), ...(initial?.type===type?[initial.category]:[])])]
 
   function changeType(next: TransactionType) {
     setType(next)
@@ -62,7 +66,7 @@ export function TransactionForm({ onSubmit, initial, onCancel }: Props) {
       </div>
 
       <div className="categories" role="group" aria-label="Danh mục">
-        {CATEGORIES[type].map((c) => (
+        {categories.map((c) => (
           <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}>
             <CategoryIcon category={c} />
             {c}

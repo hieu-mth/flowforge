@@ -1,2 +1,26 @@
-# flowforge
-Schema-driven workflow platform focused on scalable React architecture, rendering performance, and frontend engineering systems.
+# FlowForge
+Sổ tài chính cá nhân local-first bằng React, TypeScript và Vite.
+
+## Chạy
+```sh
+npm ci
+npm run dev
+npm test
+npm run lint
+npm run build
+```
+Node.js 24. Mở URL Vite hiển thị trong terminal.
+
+## Quản lý tài chính
+- **Tài chính**: tổng quan, trần chi tiết theo nhóm, so sánh giao dịch thực tế, lịch nghĩa vụ và nợ thẻ ưu tiên, dự báo 36 tháng, mục tiêu cưới và vàng, nhật ký mua vàng, dữ liệu.
+- **Giao dịch**, **Tổng quan giao dịch**, **Thống kê**, **Định kỳ & hạn mức**, **Tiết kiệm**: giữ nguyên các chức năng nhật ký chi tiêu và mục tiêu thực tế.
+- Tại trang Tài chính, chọn **Nhập kế hoạch JSON** để nạp file riêng tư đúng schema phiên bản 1, hoặc tạo kế hoạch trống. Sau khi chỉnh sửa chọn **Lưu kế hoạch**. Không nhập kế hoạch bằng dữ liệu giả đã mặc định.
+- Có thể tải lại kế hoạch JSON riêng hoặc sao lưu toàn bộ ở Giao dịch. Bản sao lưu cũ không có trường kế hoạch vẫn nhập được và giữ nguyên kế hoạch mới.
+
+## Nguyên tắc dự phóng
+Chi phí sinh hoạt và nghĩa vụ đến hạn trước, giữ đệm, trả tối đa nợ thẻ từ phần khả dụng, sau đó tích lũy mục tiêu. Lãi thẻ ước tính theo APR/12; lãi thật theo hợp đồng và số dư thực tế. Tháng âm phải xử lý lại kế hoạch, không phải cam kết trả đủ. Khoản tối thiểu là nhắc kiểm tra, không trừ thêm vào dư nợ. Kế hoạch không giả định vay mới.
+Mục tiêu cưới tính quỹ đến hết tháng trước ngày cưới; vàng dự kiến chuyển từ tiền mặt sang giá vốn (không tính hai lần), tối đa 1 chỉ/tháng sau khi dự báo hết nợ thẻ. Phương án tiết giảm chỉ áp dụng khi chọn rõ ràng. Kế hoạch không tự ghi giao dịch, không thay thế báo giá, không khẳng định đã thanh toán.
+Chuyển tháng đầu kỳ cần đối soát lại tiền mặt, vàng đầu kỳ, số dư thẻ, nghĩa vụ còn lại. Dòng tiền giả định theo tháng không bảo đảm thu nhập đến trước hạn cụ thể.
+
+## Riêng tư
+Repo công khai chỉ chứa mã nguồn và kiểm thử tổng hợp. Không đưa file kế hoạch thật, giao dịch hay sao kê vào Git. Dữ liệu lưu trong localStorage của từng origin/trình duyệt; không có máy chủ tài chính, đăng nhập hay tự đồng bộ giữa máy. Sao lưu định kỳ và bảo vệ file JSON như tài liệu ngân hàng. Đừng lưu dữ liệu thật trên trình duyệt dùng chung.

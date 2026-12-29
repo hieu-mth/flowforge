@@ -1,9 +1,10 @@
-import { CalendarClock, ChartColumn, ChevronLeft, ChevronRight, LayoutDashboard, Plus, ReceiptText, Target, Wallet, type LucideIcon } from 'lucide-react'
+import { CalendarClock, ChartColumn, Landmark, ChevronLeft, ChevronRight, LayoutDashboard, Plus, ReceiptText, Target, Wallet, type LucideIcon } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import type { Transaction } from './types/transaction'
 import { isTransaction } from './features/transactions/calculations'
 import { TransactionForm } from './features/transactions/TransactionForm'
+import { Finance } from './features/finance/Finance'
 import { Dashboard } from './pages/Dashboard'
 import { Goals } from './pages/Goals'
 import { Plan } from './pages/Plan'
@@ -13,10 +14,11 @@ import { shiftMonth, today } from './utils/date'
 import { useStoredList } from './utils/useStored'
 
 const PAGES: [string, LucideIcon, string][] = [
-  ['#/', LayoutDashboard, 'Tổng quan'],
+  ['#/', Landmark, 'Tài chính'],
+  ['#/dong-tien', LayoutDashboard, 'Tổng quan giao dịch'],
   ['#/giao-dich', ReceiptText, 'Giao dịch'],
   ['#/thong-ke', ChartColumn, 'Thống kê'],
-  ['#/ke-hoach', CalendarClock, 'Kế hoạch'],
+  ['#/ke-hoach', CalendarClock, 'Định kỳ & hạn mức'],
   ['#/muc-tieu', Target, 'Tiết kiệm'],
 ]
 
@@ -49,7 +51,7 @@ function App() {
   return (
     <div className="shell">
       <aside>
-        <p className="brand"><span className="logo"><Wallet size={18} aria-hidden="true" /></span>Sổ chi tiêu</p>
+        <p className="brand"><span className="logo"><Wallet size={18} aria-hidden="true" /></span>FlowForge</p>
         <nav className="menu">
           {PAGES.map(([path, Icon, label]) => (
             <a key={path} href={path} aria-current={page === path ? 'page' : undefined}>
@@ -74,7 +76,8 @@ function App() {
         </div>
       </header>
       {saveFailed && <p role="alert">Không lưu được dữ liệu vào trình duyệt.</p>}
-      {page === '#/' && <Dashboard all={items} month={month} />}
+      <div hidden={page !== '#/'}><Finance all={items} month={month} /></div>
+      {page === '#/dong-tien' && <Dashboard all={items} month={month} />}
       {page === '#/giao-dich' && <Transactions all={items} visible={visible} onSave={upsert} onRemove={remove} />}
       {page === '#/thong-ke' && <Statistics all={items} month={month} />}
       {page === '#/ke-hoach' && <Plan month={month} visible={visible} onAdd={(input) => upsert({ ...input, id: crypto.randomUUID() })} />}
