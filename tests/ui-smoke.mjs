@@ -147,16 +147,17 @@ try{
  console.log('Valid full restore and version bump verified')
  // New browser profile with v1 localStorage: migrate once, preserve raw source.
  const legacyContext=await browser.newContext({viewport:{width:1280,height:900}})
- await legacyContext.addInitScript(p=>{localStorage.setItem('flowforge.finance.v1',JSON.stringify(p));localStorage.setItem('flowforge.transactions',JSON.stringify([{id:'legacy-1',type:'income',amount:123456,category:'Lương',date:'2027-01-01'}]))},plan)
+ const oldPlan={...plan,weddingDate:'2026-12-01'}
+ await legacyContext.addInitScript(p=>{if(!location.protocol.startsWith('http'))return;localStorage.setItem('flowforge.finance.v1',JSON.stringify(p));localStorage.setItem('flowforge.transactions',JSON.stringify([{id:'legacy-1',type:'income',amount:123456,category:'Lương',date:'2027-01-01'}]))},oldPlan)
  const legacy=await legacyContext.newPage();await legacy.goto(await isolatedOrigin())
  await legacy.locator('.goal-panel').waitFor()
- const legacyDoc=await readDocument(legacy);assert.equal(legacyDoc.data.transactions[0].id,'legacy-1');assert.deepEqual(legacyDoc.data.plan,plan)
+ const legacyDoc=await readDocument(legacy);assert.equal(legacyDoc.data.transactions[0].id,'legacy-1');assert.deepEqual(legacyDoc.data.plan,oldPlan);await legacy.getByText('Mốc mục tiêu trước kỳ dự báo; không thể dự phóng quỹ trong quá khứ.',{exact:true}).waitFor()
  await legacy.reload();await legacy.locator('.goal-panel').waitFor();assert.equal((await readDocument(legacy)).data.transactions.length,1)
  await legacyContext.close()
  console.log('Legacy migration and reload verified')
  // Corrupt legacy data fails closed; recovery preview does not silently overwrite.
  const brokenContext=await browser.newContext({viewport:{width:1280,height:900}})
- await brokenContext.addInitScript(()=>localStorage.setItem('flowforge.transactions','{invalid'))
+ await brokenContext.addInitScript(()=>{if(location.protocol.startsWith('http'))localStorage.setItem('flowforge.transactions','{invalid')})
  const broken=await brokenContext.newPage();await broken.goto(await isolatedOrigin())
  await broken.getByRole('heading',{name:'FlowForge · Kho dữ liệu'}).waitFor()
  await broken.getByRole('alert').waitFor();assert.equal(await broken.evaluate(()=>localStorage.getItem('flowforge.transactions')),'{invalid')
