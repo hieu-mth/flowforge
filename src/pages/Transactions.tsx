@@ -4,6 +4,7 @@ import { exportBackup, exportCsv, importBackup } from '../features/planning/back
 import { TransactionForm } from '../features/transactions/TransactionForm'
 import { TransactionList } from '../features/transactions/TransactionList'
 import { summarize } from '../features/transactions/calculations'
+import { confirmDialog } from '../utils/confirmDialog'
 import { formatCurrency } from '../utils/formatCurrency'
 
 interface Props {
@@ -30,16 +31,20 @@ export function Transactions({ all, visible, onSave, onRemove }: Props) {
   async function restore(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target
     const file = input.files?.[0]
-    if (!file || !confirm('Khôi phục sẽ ghi đè toàn bộ dữ liệu hiện tại. Tiếp tục?')) {
-      input.value = ''
-      return
-    }
+    // Xóa lựa chọn để có thể chọn lại cùng một file
+    input.value = ''
+    if (!file) return
+    const ok = await confirmDialog({
+      title: 'Khôi phục dữ liệu',
+      message: 'Toàn bộ dữ liệu hiện tại sẽ bị ghi đè.',
+      confirmText: 'Khôi phục',
+    })
+    if (!ok) return
     try {
       importBackup(await file.text())
       location.reload()
     } catch {
-      alert('Không đọc được file sao lưu.')
-      input.value = ''
+      await confirmDialog({ title: 'Lỗi', message: 'Không đọc được file sao lưu.', confirmText: 'Đóng', hideCancel: true })
     }
   }
 
