@@ -14,19 +14,19 @@ interface Props {
 const dayFormatter = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })
 
 export function TransactionList({ transactions, onRemove, onEdit, title = 'Giao dịch' }: Props) {
-  const days = [...new Set(transactions.map((t) => t.date))].sort().reverse()
+  const grouped=new Map<string,Transaction[]>()
+  for(const t of transactions){const day=grouped.get(t.date)??[];day.push(t);grouped.set(t.date,day)}
+  const days=[...grouped.keys()].sort().reverse()
 
   return (
-    <section className="card">
+    <section className="card transactions-list">
       <h2>{title}</h2>
       {days.length === 0 && <p className="empty">Không có giao dịch nào.</p>}
       {days.map((day) => (
         <div key={day}>
-          <h3>{dayFormatter.format(new Date(`${day}T00:00:00`))}</h3>
+          <h3 className="transaction-day">{dayFormatter.format(new Date(`${day}T00:00:00`))}<span>{grouped.get(day)?.length} mục</span></h3>
           <ul>
-            {transactions
-              .filter((t) => t.date === day)
-              .map((t) => (
+            {grouped.get(day)?.map((t) => (
                 <li className="item" key={t.id}>
                   <span className="icon"><CategoryIcon category={t.category} /></span>
                   <div className="grow">

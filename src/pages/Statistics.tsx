@@ -10,7 +10,7 @@ interface Props {
   month: string
 }
 
-const compact = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 })
+
 
 export function Statistics({ all, month }: Props) {
   const months = [-5, -4, -3, -2, -1, 0].map((d) => shiftMonth(month, d))
@@ -41,10 +41,10 @@ export function Statistics({ all, month }: Props) {
           </div>
         ))}
       </section>
-      <section className="card">
+      <div className="grid wide"><section className="card">
         <h2>Thu và chi 6 tháng</h2>
         <TrendChart rows={rows} />
-        <table>
+        <div className="table-scroll"><table className="stats-table">
           <thead>
             <tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Còn lại</th></tr>
           </thead>
@@ -52,15 +52,15 @@ export function Statistics({ all, month }: Props) {
             {rows.map((r) => (
               <tr key={r.month}>
                 <td>{Number(r.month.slice(5))}/{r.month.slice(0, 4)}</td>
-                <td>{compact.format(r.income)}</td>
-                <td>{compact.format(r.expense)}</td>
-                <td>{compact.format(r.balance)}</td>
+                <td>{formatCurrency(r.income)}</td>
+                <td>{formatCurrency(r.expense)}</td>
+                <td>{formatCurrency(r.balance)}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
-      <CategoryChart data={expenseByCategory(visible)} />
+      <CategoryChart data={expenseByCategory(visible)} /></div>
     </>
   )
 }

@@ -59,3 +59,23 @@ test('stale plan tab cannot overwrite newer saved state',()=>{
  assert.throws(()=>persistPlan(storage,baseline,{...p,salary:12000000}),/conflict/)
  assert.equal(fresh,[...map.values()][0])
 })
+test('partial payment is remaining liability but in-period obligation is not silently removed',()=>{
+ const p=example()
+ const partial={...p.bills[0],paidAmount:500000}
+ p.bills[0]=partial
+ assert.ok(isFinancePlan(p))
+ assert.equal(forecast(p).rows[0].installments,2000000)
+ p.bills[0].due='2026-12-31'
+ assert.equal(forecast(p).rows[0].installments,1500000)
+ assert.ok(!isFinancePlan({...p,bills:[{...partial,paid:true}]}))
+ assert.ok(!isFinancePlan({...p,bills:[{...partial,paidAmount:2000001}]}))
+})
+test('unfunded obligations carry to next month before card repayment and new savings',()=>{
+ const p=example();p.salary=4_000_000;p.bonus=0;p.buffer=0;p.cardApr=0
+ p.bills=[{id:'a',lender:'Ví',due:'2027-01-10',amount:4_000_000,paid:false}]
+ const [jan,feb,mar,apr,may]=forecast(p).rows
+ assert.equal(jan.shortfall,3_000_000);assert.equal(jan.arrears,3_000_000);assert.equal(jan.fund,0)
+ assert.equal(feb.arrearsPayment,1_000_000);assert.equal(feb.cardPayment,0)
+ assert.equal(mar.arrears,1_000_000);assert.equal(apr.arrears,0);assert.equal(apr.cardPayment,0)
+ assert.equal(may.cardPayment,1_000_000)
+})
