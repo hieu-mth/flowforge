@@ -12,7 +12,7 @@ export function MonthsView(props:Pick<FinanceViewModel,'p'|'f'|'timing'|'range'|
  if(!f)return null
  return <>
    <div className="finance-metrics">
-    <Metric title="Quỹ dự kiến trước cưới" value={money(f.weddingFund)} detail={'Khoảng thiếu '+money(f.gap)} icon={<PiggyBank size={18}/>}/>
+    <Metric title="Quỹ dự kiến trước cưới" value={f.pastCutoff?'—':money(f.weddingFund)} detail={f.pastCutoff?'Mốc mục tiêu đã trước đầu kỳ':!f.targetConfigured?'Chưa đặt mục tiêu':'Khoảng thiếu '+money(f.gap)} icon={<PiggyBank size={18}/>}/>
     <Metric title="Hết nợ thẻ dự kiến" value={monthLabel(f.cardClear)} detail={'Lãi ước tính '+money(f.interestTotal)} icon={<CreditCard size={18}/>}/>
     <Metric title="Tháng có rủi ro" value={String(f.rows.filter(r=>r.arrears>0||r.minimumShortfall>0).length)} detail="Còn thiếu dòng tiền nghĩa vụ" icon={<CircleAlert size={18}/>}/>
    </div>

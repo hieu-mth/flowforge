@@ -12,14 +12,14 @@ export function OverviewView(props:Pick<FinanceViewModel,'p'|'f'|'timing'|'debt'
  if(!f)return null
  return <>
    <div className="finance-metrics metrics-primary">
-    <Metric title={p.goalMode==='gold'?'Thiếu để đủ vàng':'Còn thiếu mục tiêu'} value={money(f.gap)} detail={p.weddingDate?dateLabel(p.weddingDate):'Mốc 12 tháng · không chốt ngày cưới'} icon={<Gem size={20}/>} onClick={()=>onNavigate('wedding')}/>
+    <Metric title={p.goalMode==='gold'?'Thiếu để đủ vàng':'Còn thiếu mục tiêu'} value={!f.targetConfigured||f.pastCutoff?'—':money(f.gap)} detail={!f.targetConfigured?'Chưa đặt mục tiêu':f.pastCutoff?'Mốc đã qua so với đầu kỳ':p.weddingDate?dateLabel(p.weddingDate):'Mốc 12 tháng · không chốt ngày cưới'} icon={<Gem size={20}/>} onClick={()=>onNavigate('wedding')}/>
     <Metric title="Nợ tham chiếu" value={money(p.cardBalance+debt.remaining)} detail={outstanding.length+' khoản chưa trả + dư thẻ đầu kỳ'} icon={<CreditCard size={20}/>} onClick={()=>onNavigate('debt')}/>
     <Metric title="Chi thực tế tháng" value={money(actual.expense)} detail={'Tháng '+monthLabel(month)+' · '+actualRows.length+' giao dịch'} icon={<ListChecks size={20}/>} onClick={()=>location.hash='#/giao-dich'}/>
     <Metric title="Sinh hoạt kế hoạch" value={money(f.budget.total)} detail={'Tháng đầu '+money(f.budget.first)} icon={<Wallet size={20}/>} onClick={()=>onNavigate('budget')}/>
    </div>
    {(!f.covered||f.shortfall||p.openingNeedsReview||timing&&!timing.ready||timing?.ready&&timing.months.some(r=>r.gap>0)||(!p.cardVerified&&p.cardBalance>0)||cardMinWarning)&&<div className="attention-strip" role="region" aria-label="Cần lưu ý"><CircleAlert size={21}/><div><strong>Cần kiểm tra</strong><ul>
     {p.openingNeedsReview&&<li>Mốc đầu kỳ đã đổi; cần đối chiếu quỹ tiền và vàng đầu kỳ.</li>}{timing&&!timing.ready&&<li>Chưa xác minh thanh khoản đúng hạn: {timing.unknown.join(', ')}.</li>}
-    {!f.covered&&<li>Ngày cưới ngoài kỳ dự phóng 36 tháng.</li>}
+    {!f.covered&&<li>{f.pastCutoff?'Mốc mục tiêu trước kỳ dự báo; không thể dự phóng quỹ trong quá khứ.':'Ngày cưới ngoài kỳ dự phóng 36 tháng.'}</li>}
     {timing?.ready&&timing.months.some(r=>r.gap>0)&&<li>Có hạn thanh toán trước khi đủ tiền trong tháng. Xem dự báo theo ngày.</li>}
     {f.shortfall&&<li>Có tháng thiếu tiền. Khoản thiếu được chuyển kỳ sau và bù trước khi trả thẻ/tích lũy; không giả định đã vay.</li>}
     {!p.cardVerified&&p.cardBalance>0&&<li>Dư nợ thẻ chưa xác nhận hiện tại.</li>}
@@ -33,10 +33,10 @@ export function OverviewView(props:Pick<FinanceViewModel,'p'|'f'|'timing'|'debt'
     </Section>
     <section className="goal-panel">
      <div className="goal-panel-header"><div><span className="eyebrow">MỤC TIÊU · DỰ PHÓNG</span><h2>{p.goalMode==='gold'?'Ưu tiên vàng cưới':'Quỹ cưới & vàng'}</h2></div><span className="goal-icon"><Gem size={24}/></span></div>
-     <strong className="goal-value">{p.goalMode==='gold'?f.goldAtCutoff+' / '+p.goldUnits+' chỉ':money(f.weddingFund)}</strong><small>{p.goalMode==='gold'?'Số chỉ dự kiến tại mốc · thực tế cần được ghi nhận':'trên '+money(f.wedding.target)}</small>
+     <strong className="goal-value">{!f.targetConfigured||f.pastCutoff?'—':p.goalMode==='gold'?f.goldAtCutoff+' / '+p.goldUnits+' chỉ':money(f.weddingFund)}</strong><small>{!f.targetConfigured?'Chưa có mục tiêu được đặt':f.pastCutoff?'Không dùng số dư hiện tại để báo mốc lịch sử':p.goalMode==='gold'?'Số chỉ dự kiến tại mốc · thực tế cần được ghi nhận':'trên '+money(f.wedding.target)}</small>
      <div className="track"><div className="bar" style={{width:Math.max(0,Math.min(100,p.goalMode==='gold'?(p.goldUnits?f.goldAtCutoff/p.goldUnits*100:0):(f.wedding.target?f.weddingFund/f.wedding.target*100:0)))+'%'}}/></div>
-     <div className="goal-percent"><b>{p.goalMode==='gold'?(p.goldUnits?Math.round(f.goldAtCutoff/p.goldUnits*100):0):(f.wedding.target?Math.max(0,Math.round(f.weddingFund/f.wedding.target*100)):0)}%</b><span>{p.goalMode==='gold'?(f.goldAtCutoff>=p.goldUnits?'Đủ theo dự phóng':'Còn '+(p.goldUnits-f.goldAtCutoff)+' chỉ theo dự phóng'):f.gap?'Thiếu '+money(f.gap):'Đạt mục tiêu theo dự phóng'}</span></div>
-     <div className="goal-stats"><div><small>Dự kiến hết thẻ</small><b>{p.cardBalance?monthLabel(f.cardClear):'Không có nợ'}</b></div><div><small>Đệm riêng</small><b>{money(p.buffer)}</b></div><div><small>Lãi thẻ ước tính</small><b>{money(f.interestTotal)}</b></div><div><small>Vàng dự kiến trước cưới</small><b>{f.goldAtCutoff}/{p.goldUnits} chỉ</b></div></div>
+     {f.targetConfigured&&!f.pastCutoff&&<div className="goal-percent"><b>{p.goalMode==='gold'?(p.goldUnits?Math.round(f.goldAtCutoff/p.goldUnits*100):0):(f.wedding.target?Math.max(0,Math.round(f.weddingFund/f.wedding.target*100)):0)}%</b><span>{p.goalMode==='gold'?(f.goldAtCutoff>=p.goldUnits?'Đủ theo dự phóng':'Còn '+(p.goldUnits-f.goldAtCutoff)+' chỉ theo dự phóng'):f.gap?'Thiếu '+money(f.gap):'Đạt mục tiêu theo dự phóng'}</span></div>}
+     <div className="goal-stats"><div><small>Dự kiến hết thẻ</small><b>{p.cardBalance?monthLabel(f.cardClear):'Không có nợ'}</b></div><div><small>Đệm riêng</small><b>{money(p.buffer)}</b></div><div><small>Lãi thẻ ước tính</small><b>{money(f.interestTotal)}</b></div><div><small>Vàng dự kiến trước cưới</small><b>{f.pastCutoff?'—':f.goldAtCutoff+'/'+p.goldUnits+' chỉ'}</b></div></div>
      <button type="button" className="goal-action" onClick={()=>onNavigate('wedding')}>Quản lý mục tiêu <ArrowRight size={16}/></button>
     </section>
    </div>

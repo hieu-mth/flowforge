@@ -70,7 +70,6 @@ export function isFinancePlan(x: unknown): x is FinancePlan {
   if (!obj(x) || x.version !== 1 || !isMonth(x.startMonth) || !isMonth(x.bonusMonth) || !(x.weddingDate===''||isDate(x.weddingDate))) return false
   if(x.openingNeedsReview!==undefined&&typeof x.openingNeedsReview!=='boolean')return false
   if((x.salaryDay!==undefined&&!day(x.salaryDay))||(x.bonusDay!==undefined&&!day(x.bonusDay))||(x.workingOpeningCash!==undefined&&x.workingOpeningCash!==null&&!isMoney(x.workingOpeningCash))||(x.goalMode!==undefined&&x.goalMode!=='wedding'&&x.goalMode!=='gold'))return false
-  if(x.weddingDate!==''&&x.weddingDate.slice(0,7)<x.startMonth)return false
   if (!['salary','bonus','openingCash','openingGoldCost','buffer','firstFixedReduction','firstFlexibleReduction','goldPrice','cardBalance','cardMinimum'].every(k => isMoney(x[k]))) return false
   if (![x.openingGoldUnits,x.goldUnits].every(n => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 1000)) return false
   if (typeof x.cardApr !== 'number' || !Number.isFinite(x.cardApr) || x.cardApr < 0 || x.cardApr > 100) return false
@@ -151,11 +150,14 @@ export function forecast(p: FinancePlan, horizon = 36) {
       goldBuy,goldUnits,goldCost,cash:fund-goldCost,debt:balance+futureBills,shortfall,arrears,arrearsPayment})
   }
   const cutoff=p.weddingDate?p.weddingDate.slice(0,7):monthAdd(p.startMonth,Math.min(12,rows.length))
+  const pastCutoff=cutoff<p.startMonth
   const beforeWedding=rows.filter(r=>r.month<cutoff)
-  const weddingFund=beforeWedding.at(-1)?.fund ?? p.openingCash+p.openingGoldCost
-  const targetMonth=rows.find(r=>p.goalMode==='gold'?r.goldUnits>=p.goldUnits:r.fund>=wedding.target)?.month??null
-  const goldAtCutoff=beforeWedding.at(-1)?.goldUnits??p.openingGoldUnits
+  // A valid old plan may have a historical target. Keep it intact, but never present today's opening balance as a historical projection.
+  const weddingFund=pastCutoff?0:beforeWedding.at(-1)?.fund??p.openingCash+p.openingGoldCost
+  const targetConfigured=p.goalMode==='gold'?p.goldUnits>0:wedding.target>0
+  const targetMonth=targetConfigured?(rows.find(r=>p.goalMode==='gold'?r.goldUnits>=p.goldUnits:r.fund>=wedding.target)?.month??null):null
+  const goldAtCutoff=pastCutoff?0:beforeWedding.at(-1)?.goldUnits??p.openingGoldUnits
   const cardClear=p.cardBalance===0?null:rows.find(r=>r.cardClosing===0)?.month??null
-  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,(p.goldUnits-goldAtCutoff)*p.goldPrice-(beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,
-    covered:cutoff<=monthAdd(p.startMonth,rows.length),shortfall:rows.some(r=>r.shortfall>0||r.minimumShortfall>0)}
+  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,(p.goldUnits-goldAtCutoff)*p.goldPrice-(beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,pastCutoff,targetConfigured,
+    covered:!pastCutoff&&cutoff<=monthAdd(p.startMonth,rows.length),shortfall:rows.some(r=>r.shortfall>0||r.minimumShortfall>0)}
 }
