@@ -1,27 +1,31 @@
-# FlowForge
-Sổ tài chính cá nhân local-first bằng React, TypeScript và Vite.
+# FlowForge · Tài chính cá nhân
+
+Quản lý tài chính local-first bằng React/TypeScript/Vite. Dữ liệu không nằm trong repository và không gửi lên máy chủ.
 
 ## Chạy
 ```sh
 npm ci
 npm run dev
 npm test
-npm run test:ui # sau khi npx playwright install chromium
 npm run lint
 npm run build
+npx playwright install chromium
+npm run test:ui
 ```
-Node.js 24. Mở URL Vite hiển thị trong terminal.
+Node.js 24. Mở địa chỉ Vite cung cấp.
 
-## Quản lý tài chính
-- **Kế hoạch tài chính**: tổng quan, ngân sách chi phí, nợ và thanh toán một phần, dự báo có bộ chọn 6/12/36 tháng và chi tiết từng tháng, cưới và vàng; điều hướng trực tiếp từng trang.
-- **Giao dịch**, **Tổng quan giao dịch**, **Thống kê**, **Định kỳ & hạn mức**, **Tiết kiệm**: giữ nguyên các chức năng nhật ký chi tiêu và mục tiêu thực tế.
-- Tại trang Tổng quan tài chính (hoặc Dữ liệu & sao lưu), chọn **Nhập kế hoạch JSON** để nạp file riêng tư đúng schema phiên bản 1, hoặc tạo kế hoạch trống. Sau khi chỉnh sửa chọn **Lưu kế hoạch**. Không nhập kế hoạch bằng dữ liệu giả đã mặc định.
-- Có thể tải lại kế hoạch JSON riêng hoặc sao lưu toàn bộ ở Giao dịch. Bản sao lưu cũ không có trường kế hoạch vẫn nhập được và giữ nguyên kế hoạch mới.
+## Thiết lập, di trú, sao lưu
+- Bản mới mở kho IndexedDB lưu tài liệu schema 2; tự di trú các khóa localStorage cũ một lần, giữ nguyên bản dữ liệu gốc. Nếu dữ liệu cũ sai định dạng, dừng và cung cấp tải dữ liệu gốc/khôi phục từ bản hợp lệ, không lọc bỏ bản ghi.
+- Dữ liệu chính được cập nhật trong giao dịch IndexedDB nguyên tử; cập nhật đa tab được đồng bộ qua BroadcastChannel và khi lấy lại focus. Sửa cùng bản ghi đã thay đổi ở tab khác bị từ chối. Không chạy song song phiên bản cũ.
+- Trang Dữ liệu & sao lưu có xuất JSON v2, xem số lượng trước khi khôi phục, lịch sử tối đa 20 bản trước đổi và 7 bản theo ngày (giảm theo dung lượng). Bản sao nội bộ chỉ tồn tại trong trình duyệt và khi app được mở/sử dụng; không thay thế backup ngoài thiết bị. File xuất chứa dữ liệu tài chính, không gửi công khai. Không có đồng bộ đa thiết bị tự động.
+- File kế hoạch phiên bản 1 vẫn nạp riêng ở Tổng quan hoặc Dữ liệu; toàn bộ dữ liệu cũ v1 cũng nhập qua Data Center với xem trước. Kế hoạch thay thế không làm mất nhật ký, và ràng buộc liên kết phải hợp lệ.
 
-## Nguyên tắc dự phóng
-Chi phí sinh hoạt và nghĩa vụ đến hạn trước, giữ đệm, trả tối đa nợ thẻ từ phần khả dụng, sau đó tích lũy mục tiêu. Lãi thẻ ước tính theo APR/12; lãi thật theo hợp đồng và số dư thực tế. Tháng thiếu được chuyển sang kỳ sau để bù trước đệm, thẻ và quỹ; không tự giả định đã vay. Dư nợ theo lịch không bao gồm khoản thiếu được hiển thị riêng. Khoản tối thiểu là nhắc kiểm tra, không trừ thêm vào dư nợ. Nghĩa vụ trong kỳ dự báo giữ số gốc; kỳ đã quá mốc chỉ cộng phần còn phải trả. Thanh toán thực tế một phần được ghi riêng, không tự ghi giao dịch. Kế hoạch không giả định vay mới.
-Mục tiêu cưới tính quỹ đến hết tháng trước ngày cưới; vàng dự kiến chuyển từ tiền mặt sang giá vốn (không tính hai lần), tối đa 1 chỉ/tháng sau khi dự báo hết nợ thẻ. Phương án tiết giảm chỉ áp dụng khi chọn rõ ràng. Kế hoạch không tự ghi giao dịch, không thay thế báo giá, không khẳng định đã thanh toán.
-Chuyển tháng đầu kỳ cần đối soát lại tiền mặt, vàng đầu kỳ, số dư thẻ, nghĩa vụ còn lại. Dòng tiền giả định theo tháng không bảo đảm thu nhập đến trước hạn cụ thể.
+## Nghiệp vụ
+- Ngân sách kế hoạch là một nguồn duy nhất. Giao dịch thực tế tách khỏi dự báo; khoản tương lai từ dữ liệu cũ có nhãn dự kiến, không tính thực chi. Trả góp, thẻ, chi cưới và vàng có thể ghi giao dịch liên kết, không tự chuyển tiền. Khoản trả đã ghi trước sổ vẫn được giữ, không cộng trùng. Số dư thẻ xác nhận cần đối chiếu sao kê/app, không tự suy ra từ giao dịch.
+- Dự báo 36 tháng: sinh hoạt, nghĩa vụ, bù thiếu trước đó, khoản tối thiểu thẻ đã biết, đệm, trả thêm thẻ, tích lũy. Lãi tháng tham chiếu APR/12, thực tế theo hợp đồng/ngày; tối thiểu không cộng vào dư nợ lần nữa. Thiếu được cảnh báo, không giả định khoản vay mới; dư nợ theo lịch không bao gồm chênh thiếu tiền được theo dõi riêng.
+- Kiểm tra thanh khoản theo ngày cần ngày nhận lương/thưởng và tiền thanh toán đầu kỳ đã xác nhận; nếu thiếu thì báo chưa đủ căn cứ. Chi chưa biết ngày được phân bổ ước tính. Thu cùng ngày giả định đến trước chi; cần xác minh giờ thực tế. Không khẳng định đủ tiền trước hạn chỉ vì tổng tháng dương.
+- Chế độ mục tiêu: ưu tiên đủ số chỉ vàng hoặc tổng ngân sách cưới; ngày cưới có thể để trống. Quỹ cưới và giá vốn vàng không tính hai lần. Nhật ký thực tế không tự ghi từ dự báo. Tiền cho mục tiêu khác phải xác nhận riêng.
+- Đối soát: chốt tháng đã kết thúc nếu số dư thực tế khớp nhật ký, khóa thêm/sửa/xóa; mở lại tháng mới nhất cần xác nhận. Cho phép dùng số dư đã chốt làm tiền thanh toán đầu kỳ sau, phải đối chiếu lại thẻ và quỹ cưới riêng.
 
-## Riêng tư
-Repo công khai chỉ chứa mã nguồn và kiểm thử tổng hợp. Không đưa file kế hoạch thật, giao dịch hay sao kê vào Git. Dữ liệu lưu trong localStorage của từng origin/trình duyệt; không có máy chủ tài chính, đăng nhập hay tự đồng bộ giữa máy. Sao lưu định kỳ và bảo vệ file JSON như tài liệu ngân hàng. Đừng lưu dữ liệu thật trên trình duyệt dùng chung.
+## Kiểm thử và riêng tư
+CI chạy nghiệp vụ, lint, build, browser smoke đa kích thước và các luồng nhập/ghi/khôi phục. Fixture tổng hợp không chứa dữ liệu cá nhân. Không có đăng nhập, đồng bộ máy chủ hoặc thực hiện thanh toán thực.

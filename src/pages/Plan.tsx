@@ -1,12 +1,15 @@
-import { Check, Trash2, TriangleAlert } from 'lucide-react'
-import { useState, type SubmitEvent } from 'react'
+import { Check, Trash2 } from 'lucide-react'
+import {useEffect,useRef,useState,type SubmitEvent} from 'react'
 import type { Transaction } from '../types/transaction'
-import { dueDate, isCategoryLimit, isRecurring } from '../features/planning/models'
+import {dueDate,isRecurring,type Recurring} from '../features/planning/models'
+import {today} from '../utils/date'
+import {useLedger} from '../features/storage/useLedger'
+import {budgetReport} from '../features/finance/overview'
 import { Budget } from '../features/transactions/Budget'
 import { MoneyInput } from '../features/transactions/MoneyInput'
 import { CATEGORIES } from '../features/transactions/categories'
 import { CategoryIcon } from '../features/transactions/CategoryIcon'
-import { expenseByCategory, summarize } from '../features/transactions/calculations'
+import { summarize } from '../features/transactions/calculations'
 import { confirmDialog } from '../utils/confirmDialog'
 import { formatCurrency } from '../utils/formatCurrency'
 import { useStoredList } from '../utils/useStored'
@@ -14,24 +17,29 @@ import { useStoredList } from '../utils/useStored'
 interface Props {
   month: string
   visible: Transaction[]
-  onAdd: (input: Omit<Transaction, 'id'>) => void
+  onAdd: (input: Omit<Transaction, 'id'>) => Promise<boolean>
 }
 
 export function Plan({ month, visible, onAdd }: Props) {
-  const limits = useStoredList('flowforge.limits', isCategoryLimit)
+  const {doc}=useLedger()
   const recurring = useStoredList('flowforge.recurring', isRecurring)
-  const spent = new Map(expenseByCategory(visible))
 
+  const [record,setRecord]=useState<Recurring|null>(null)
+  const [recordDate,setRecordDate]=useState(today())
+  const [recordAmount,setRecordAmount]=useState(0)
+  const [busy,setBusy]=useState(false)
+  const recordDialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{if(record&&!recordDialog.current?.open)recordDialog.current?.showModal()},[record])
   const [name, setName] = useState('')
   const [category, setCategory] = useState(CATEGORIES.expense[0])
   const [amount, setAmount] = useState(0)
   const [day, setDay] = useState(1)
-  const valid = name.trim() !== '' && amount > 0 && day >= 1 && day <= 31
+  const valid = name.trim() !== '' && amount > 0 && Number.isInteger(day) && day >= 1 && day <= 31
 
-  function addRecurring(event: SubmitEvent) {
+  async function addRecurring(event: SubmitEvent) {
     event.preventDefault()
-    if (!valid) return
-    recurring.upsert({ id: crypto.randomUUID(), name: name.trim(), category, amount, day })
+    if (!valid||busy) return
+    setBusy(true);try{if(!await recurring.upsert({ id: crypto.randomUUID(), name: name.trim(), category, amount, day }))return}finally{setBusy(false)}
     setName('')
     setAmount(0)
   }
@@ -39,42 +47,8 @@ export function Plan({ month, visible, onAdd }: Props) {
   return (
     <div className="layout">
       <div>
-        <Budget spent={summarize(visible).expense} />
-        <section className="card">
-          <h2>Hạn mức theo danh mục</h2>
-          <ul>
-            {CATEGORIES.expense.map((c) => {
-              const limit = limits.items.find((l) => l.id === c)?.limit ?? 0
-              const used = spent.get(c) ?? 0
-              return (
-                <li className="item" key={c}>
-                  <span className="icon"><CategoryIcon category={c} /></span>
-                  <div className="grow">
-                    <div className="heading">
-                      <span>{c}</span>
-                      <MoneyInput
-                        className="budget-input"
-                        label={`Hạn mức ${c}`}
-                        value={limit}
-                        onChange={(v) => (v ? limits.upsert({ id: c, limit: v }) : limits.remove(c))}
-                      />
-                    </div>
-                    {limit > 0 && (
-                      <>
-                        <div className="track">
-                          <div className={used > limit ? 'bar over' : 'bar'} style={{ width: `${Math.min(used / limit, 1) * 100}%` }} />
-                        </div>
-                        <small>
-                          {used > limit ? <><TriangleAlert size={14} aria-hidden="true" /> Vượt {formatCurrency(used - limit)}</> : `Đã chi ${formatCurrency(used)}`}
-                        </small>
-                      </>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+        <Budget spent={doc.data.plan?budgetReport(doc.data.plan.budgets,visible,month).matched:summarize(visible).expense} />
+        <section className="card stack"><h2>Hạn mức theo danh mục</h2><p className="caption">Một nguồn ngân sách duy nhất tại Kế hoạch tài chính. Chi định kỳ chỉ tạo giao dịch khi xác nhận đã thanh toán.</p><a href="#/chi-phi">Mở ngân sách chi phí →</a>{!doc.data.plan&&doc.data.limits.length>0&&<details><summary>Hạn mức cũ · {doc.data.limits.length} mục (tham chiếu)</summary>{doc.data.limits.map(l=><div key={l.id} className="heading"><span>{l.id}</span><b>{formatCurrency(l.limit)}</b></div>)}</details>}</section>
       </div>
       <div>
         <section className="card">
@@ -82,7 +56,7 @@ export function Plan({ month, visible, onAdd }: Props) {
           {recurring.items.length === 0 && <p className="empty">Thêm tiền nhà, điện, internet… để khỏi quên.</p>}
           <ul>
             {recurring.items.map((r) => {
-              const paid = visible.some((t) => t.recurringId === r.id)
+              const paid = visible.some((t) => t.recurringId === r.id&&t.type==='expense')
               return (
                 <li className="item" key={r.id}>
                   <span className="icon"><CategoryIcon category={r.category} /></span>
@@ -92,10 +66,8 @@ export function Plan({ month, visible, onAdd }: Props) {
                   </div>
                   <button
                     type="button"
-                    disabled={paid}
-                    onClick={() =>
-                      onAdd({ type: 'expense', amount: r.amount, category: r.category, date: dueDate(month, r.day), note: r.name, recurringId: r.id })
-                    }
+                    disabled={paid||month>today().slice(0,7)}
+                    onClick={()=>{setRecordAmount(r.amount);setRecordDate(month===today().slice(0,7)?today():dueDate(month,r.day));setRecord(r)}}
                   >
                     {paid ? <><Check size={16} aria-hidden="true" /> Đã ghi</> : 'Ghi nhận'}
                   </button>
@@ -120,10 +92,11 @@ export function Plan({ month, visible, onAdd }: Props) {
             Ngày đến hạn trong tháng
             <input type="number" min={1} max={31} value={day || ''} onChange={(e) => setDay(Number(e.target.value))} />
           </label>
-          <button type="submit" className="primary" disabled={!valid}>Thêm</button>
+          <button type="submit" className="primary" disabled={!valid||busy}>Thêm</button>
         </form>
-        {(limits.saveFailed || recurring.saveFailed) && <p role="alert">Không lưu được dữ liệu vào trình duyệt.</p>}
+        {recurring.saveFailed && <p role="alert">Không lưu được dữ liệu vào trình duyệt.</p>}
       </div>
+      <dialog ref={recordDialog} aria-label="Ghi khoản định kỳ" onClose={()=>setRecord(null)}>{record&&<form className="card stack" onSubmit={async e=>{e.preventDefault();if(busy||recordDate>today()||recordDate.slice(0,7)!==month||recordAmount<=0)return;setBusy(true);try{if(await onAdd({type:'expense',amount:recordAmount,category:record.category,budgetId:doc.data.plan?.budgets.find(b=>b.name===record.category)?.id,date:recordDate,note:record.name,recurringId:record.id})){recordDialog.current?.close();setRecord(null)}}finally{setBusy(false)}}}><h2>Ghi nhận {record.name}</h2><small>Chỉ ghi sau khi đã thanh toán thật; ngày đến hạn không tự động thành ngày trả.</small><label className="field">Ngày thực trả<input type="date" value={recordDate} max={today()} required onChange={e=>setRecordDate(e.target.value)}/></label><MoneyInput label="Số tiền thực trả" value={recordAmount} onChange={setRecordAmount}/><button type="submit" className="primary" disabled={busy||recordAmount<=0||recordDate.slice(0,7)!==month||recordDate>today()}>Ghi khoản chi</button><button type="button" disabled={busy} onClick={()=>recordDialog.current?.close()}>Hủy</button></form>}</dialog>
     </div>
   )
 }

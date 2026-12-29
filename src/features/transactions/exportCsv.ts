@@ -1,0 +1,3 @@
+import type {Transaction} from '../../types/transaction'
+export function csvCell(value:string|number){const text=String(value);const safe=/^[\s]*[=+\-@\t\r]/.test(text)?`'${text}`:text;return `"${safe.replaceAll('"','""')}"`}
+export function exportCsv(transactions:Transaction[]){const rows=[['Ngày','Loại','Danh mục','Số tiền','Ghi chú'],...transactions.map(t=>[t.date,t.type==='income'?'Thu':'Chi',t.category,t.amount,t.note??''])];const link=document.createElement('a');const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.href=url;link.download='giao-dich.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
