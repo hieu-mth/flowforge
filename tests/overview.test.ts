@@ -28,3 +28,9 @@ test('stable budget identity survives category rename; retired ID remains outsid
  const all:Transaction[]=[{id:'x',type:'expense',category:'Điện cũ',budgetId:'a',amount:70,date:'2027-01-01'},{id:'y',type:'expense',category:'Điện mới',budgetId:'deleted',amount:20,date:'2027-01-01'}]
  const r=budgetReport(budget,all,'2027-01');assert.equal(r.matched,70);assert.equal(r.outsideTotal,20)
 })
+
+test('linked debt and wedding transactions are intentionally outside living budget, not unmatched',()=>{
+ const b=[{id:'a',name:'Trả nợ',group:'fixed' as const,cap:100,previous:null}]
+ const r=budgetReport(b,[{id:'x',type:'expense',category:'Trả nợ',amount:75,date:'2027-01-01',debtId:'debt'},{id:'y',type:'expense',category:'Khác',amount:25,date:'2027-01-01'}],'2027-01')
+ assert.equal(r.matched,0);assert.equal(r.linkedTotal,75);assert.equal(r.unmatchedTotal,25);assert.equal(r.outsideTotal,100);assert.deepEqual(r.outside,[['Khác',25]])
+})

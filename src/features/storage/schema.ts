@@ -1,4 +1,4 @@
-import {billPaidAmount,isFinancePlan,PLAN_KEY,type FinancePlan} from '../finance/model.ts'
+import {billPaidAmount,goldValue,isFinancePlan,PLAN_KEY,type FinancePlan} from '../finance/model.ts'
 import {isTransaction} from '../transactions/calculations.ts'
 import {isCategoryLimit,isGoal,isRecurring,type CategoryLimit,type Goal,type Recurring} from '../planning/models.ts'
 import type {Transaction} from '../../types/transaction.ts'
@@ -25,7 +25,7 @@ export function isLedgerData(x:unknown):x is LedgerData{
   if(t.debtId)linked.set(t.debtId,(linked.get(t.debtId)??0)+t.amount)
   if(t.cardPayment&&!x.plan)return false
   if(t.weddingId&&!x.plan?.wedding.some(w=>w.id===t.weddingId))return false
-  if(t.goldPurchaseId){const g=x.plan?.goldPurchases?.find(g=>g.id===t.goldPurchaseId);if(!g||goldLinks.has(g.id)||g.date!==t.date||g.units*g.unitPrice!==t.amount)return false;goldLinks.add(g.id)}
+  if(t.goldPurchaseId){const g=x.plan?.goldPurchases?.find(g=>g.id===t.goldPurchaseId);if(!g||goldLinks.has(g.id)||g.date!==t.date||goldValue(g.units,g.unitPrice)!==t.amount)return false;goldLinks.add(g.id)}
  }
  for(const [id,paid] of linked){const b=x.plan?.bills.find(v=>v.id===id);if(!b||paid+billPaidAmount(b)>b.amount)return false}
  if(!Number.isSafeInteger(totalIncome)||!Number.isSafeInteger(totalExpense))return false

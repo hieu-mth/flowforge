@@ -83,7 +83,7 @@ export function Dashboard({ all, month }: Props) {
           <p><a href="#/giao-dich">Xem tất cả giao dịch →</a></p>
         </div>
         <div>
-          <Budget spent={doc.data.plan?budgetReport(doc.data.plan.budgets,all,month).matched:current.expense} />
+          <Budget month={month} spent={doc.data.plan?budgetReport(doc.data.plan.budgets,all,month).matched:current.expense} />
           <section className="card">
             <h2>Mục tiêu</h2>
             {goals.items.length === 0 && <p className="empty">Chưa có mục tiêu nào.</p>}

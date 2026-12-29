@@ -11,5 +11,6 @@ test('250 deterministic scenarios, 9,000 rows conserve card, reserve and liquidi
   const l=liquidityForecast(p,f.rows);assert.ok(l.ready)
   let cash=p.workingOpeningCash;for(const e of l.events){cash+=e.inflow-e.outflow;assert.equal(cash,e.balance)}
   assert.equal(l.months.at(-1)?.end,cash)
+  for(let j=0;j<f.rows.length;j++){const r=f.rows[j];assert.equal(r.workingOpening-r.workingUsed,r.workingClosing);assert.equal(l.months[j].end,r.workingClosing-r.arrears)}
  }
 })

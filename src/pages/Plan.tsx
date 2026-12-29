@@ -47,8 +47,8 @@ export function Plan({ month, visible, onAdd }: Props) {
   return (
     <div className="layout">
       <div>
-        <Budget spent={doc.data.plan?budgetReport(doc.data.plan.budgets,visible,month).matched:summarize(visible).expense} />
-        <section className="card stack"><h2>Hạn mức theo danh mục</h2><p className="caption">Một nguồn ngân sách duy nhất tại Kế hoạch tài chính. Chi định kỳ chỉ tạo giao dịch khi xác nhận đã thanh toán.</p><a href="#/chi-phi">Mở ngân sách chi phí →</a>{!doc.data.plan&&doc.data.limits.length>0&&<details><summary>Hạn mức cũ · {doc.data.limits.length} mục (tham chiếu)</summary>{doc.data.limits.map(l=><div key={l.id} className="heading"><span>{l.id}</span><b>{formatCurrency(l.limit)}</b></div>)}</details>}</section>
+        <Budget month={month} spent={doc.data.plan?budgetReport(doc.data.plan.budgets,visible.filter(t=>t.date<=today()),month).matched:summarize(visible.filter(t=>t.date<=today())).expense} />
+        <section className="card stack"><h2>Hạn mức theo danh mục</h2><p className="caption">Một nguồn ngân sách duy nhất tại Kế hoạch tài chính. Chi định kỳ chỉ tạo giao dịch khi xác nhận đã thanh toán; để phản ánh trong dự báo, đưa các khoản này vào ngân sách chi phí, không tạo thêm ngân sách thứ hai.</p><a href="#/chi-phi">Mở ngân sách chi phí →</a>{!doc.data.plan&&doc.data.limits.length>0&&<details><summary>Hạn mức cũ · {doc.data.limits.length} mục (tham chiếu)</summary>{doc.data.limits.map(l=><div key={l.id} className="heading"><span>{l.id}</span><b>{formatCurrency(l.limit)}</b></div>)}</details>}</section>
       </div>
       <div>
         <section className="card">

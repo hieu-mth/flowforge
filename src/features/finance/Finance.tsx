@@ -2,6 +2,7 @@ import {useEffect,useState,type ChangeEvent} from 'react'
 import {ArrowDownToLine,CheckCircle2,Landmark,Plus,ShieldCheck,Upload,Clock,Save,RotateCcw} from 'lucide-react'
 import {blankPlan,forecast,isFinancePlan,billRemaining,type FinancePlan,type Bill,type BudgetLine,type WeddingLine,type GoldPurchase} from './model'
 import {repository} from '../storage/repository'
+import {downloadJson,readBackupFile} from '../storage/download'
 import {useLedger} from '../storage/useLedger'
 import {liquidityForecast} from './liquidity'
 import {deriveBills,deriveForecastBills} from './reconciliation'
@@ -20,10 +21,7 @@ import {DebtView} from './views/DebtView'
 import {MonthsView} from './views/MonthsView'
 import {WeddingView} from './views/WeddingView'
 export type {FinanceTab} from './labels'
-function download(p:FinancePlan){
- const url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}))
- const a=document.createElement('a');a.href=url;a.download='flowforge-ke-hoach-rieng-tu.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-}
+function download(p:FinancePlan){downloadJson('flowforge-ke-hoach-rieng-tu.json',p)}
 export function Finance({all,month,tab,visible,onNavigate}:{all:Transaction[];month:string;tab:FinanceTab;visible:boolean;onNavigate:(tab:FinanceTab)=>void}){
  const {doc}=useLedger()
  const current=doc.data.plan
@@ -64,8 +62,8 @@ export function Finance({all,month,tab,visible,onNavigate}:{all:Transaction[];mo
   const file=e.target.files?.[0];e.target.value='';if(!file)return
   setImporting(true)
   try{
-   if(file.size>2_000_000)throw Error()
-   const raw:unknown=JSON.parse(await file.text())
+   const result=await readBackupFile(file);if(!result)return
+   const raw=result.raw
    if(!isFinancePlan(raw))throw Error()
    if(p&&!await confirmDialog({title:'Nhập kế hoạch tài chính',message:'Thay thế kế hoạch đang có? Giao dịch thực tế không bị thay đổi.',confirmText:'Thay thế'}))return
    if(await save(raw))onNavigate('overview')
@@ -110,7 +108,7 @@ export function Finance({all,month,tab,visible,onNavigate}:{all:Transaction[];mo
 
  const view:FinanceViewModel={p,f,timing,debt,outstanding,actual,actualRows,report,month,cardMinWarning,onNavigate,set,spendByName,updateBudget,cardRecorded,dirty,saving,setRecord,setPlan,setNotice,billFilter,setBillFilter,billSearch,setBillSearch,lenderFilter,setLenderFilter,billRows,billStatus,linked,updateBill,range,setRange,monthRow,setFocusedMonth,purchases,updateGold,all,weddingLinked,updateWedding}
  return <div className="finance">
-  <div className="finance-toolbar finance-top">
+  <div className={"finance-toolbar finance-top"+(dirty?" dirty-toolbar":"")}>
    <span className={dirty?'save-state unsaved':'save-state'}>{dirty?<Clock size={15}/>:<CheckCircle2 size={15}/>} {dirty?'Có thay đổi chưa lưu':'Đã lưu trên thiết bị'}</span>
    <div className="inline-actions">{dirty&&<button type="button" onClick={resetDraft}><RotateCcw size={15}/> Hủy thay đổi</button>}<button type="button" className="primary" disabled={!dirty||!valid||saving||conflict} onClick={()=>void save()}><Save size={16}/> {saving?'Đang lưu…':'Lưu kế hoạch'}</button></div>
   </div>

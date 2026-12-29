@@ -1,4 +1,4 @@
-import {billPaidAmount,type Bill,type FinancePlan} from './model.ts'
+import {billPaidAmount,goldValue,goldUnitsLabel,monthlyBudget,type Bill,type FinancePlan} from './model.ts'
 import type {Transaction} from '../../types/transaction.ts'
 import type {LedgerData,MonthClose} from '../storage/schema.ts'
 import {budgetReport} from './overview.ts'
@@ -43,8 +43,8 @@ export function recordActual(data:LedgerData,kind:ActualKind,reference:string,am
  if(kind==='card'){data.transactions.unshift({id,type:'expense',amount,date,category:'Trả nợ',note:'Thanh toán '+data.plan.cardName,cardPayment:true});return}
  if(kind==='wedding'){const w=data.plan.wedding.find(w=>w.id===reference);if(!w)throw Error('Không tìm thấy hạng mục cưới.');data.transactions.unshift({id,type:'expense',amount,date,category:'Cưới hỏi',note:w.name,weddingId:w.id});return}
  const g=data.plan.goldPurchases?.find(g=>g.id===reference)
- if(!g||g.date!==date||g.unitPrice*g.units!==amount||data.transactions.some(t=>t.goldPurchaseId===reference))throw Error('Không khớp nhật ký mua vàng hoặc đã ghi giao dịch.')
- data.transactions.unshift({id,type:'expense',amount,date,category:'Vàng cưới',note:g.units+' chỉ vàng',goldPurchaseId:g.id})
+ if(!g||g.date!==date||goldValue(g.units,g.unitPrice)!==amount||data.transactions.some(t=>t.goldPurchaseId===reference))throw Error('Không khớp nhật ký mua vàng hoặc đã ghi giao dịch.')
+ data.transactions.unshift({id,type:'expense',amount,date,category:'Vàng cưới',note:goldUnitsLabel(g.units)+' chỉ vàng',goldPurchaseId:g.id})
 }
 /** Actual cash is available only after a verified opening anchor or prior closed month. */
 export function safeAllowance(data:LedgerData,today:string){
@@ -57,14 +57,23 @@ export function safeAllowance(data:LedgerData,today:string){
  const totals=summarize(current)
  const bills=deriveBills(p,data.transactions.filter(t=>t.date<=today)).filter(b=>b.due.slice(0,7)<=month)
  const mandatory=bills.reduce((n,b)=>n+b.amount-billPaidAmount(b),0)
- const minimum=!p.cardMinimumConfirmed&&p.cardMinimumDue&&p.cardMinimumDue.slice(0,7)<=month?Math.min(p.cardMinimum,p.cardBalance):0
- const pending=data.recurring.filter(r=>!current.some(t=>t.recurringId===r.id)).reduce((n,r)=>n+r.amount,0)
- const matched=budgetReport(p.budgets,current,month).matched
- const cap=p.budgets.reduce((n,b)=>n+b.cap,0)
+ const minimum=!p.cardMinimumConfirmed&&(!p.cardMinimumDue||p.cardMinimumDue.slice(0,7)<=month)?Math.min(p.cardMinimum,p.cardBalance):0
+ const unpaidRecurring=data.recurring.filter(r=>!current.some(t=>t.recurringId===r.id))
+ const pending=unpaidRecurring.reduce((n,r)=>n+r.amount,0)
+ const report=budgetReport(p.budgets,current,month)
+ const cap=monthlyBudget(p,month)
+ const names=new Map(p.budgets.map(b=>[b.name,b.group]))
+ const pendingBudget=unpaidRecurring.filter(r=>names.has(r.category)).reduce((n,r)=>n+r.amount,0)
+ const pendingFixed=unpaidRecurring.filter(r=>names.get(r.category)==='fixed').reduce((n,r)=>n+r.amount,0)
+ const fixedSpent=report.rows.filter(b=>b.group==='fixed').reduce((n,b)=>n+b.spent,0)
+ // Reserve the remaining fixed budget even if it hasn't been added to recurring bills.
+ // An unpaid recurring charge matching a fixed category is reserved once.
+ const fixedPending=Math.max(0,cap.fixed-fixedSpent-pendingFixed)
+ const budgetRemaining=cap.total-report.matched
  const cash=opening+totals.balance
- const remaining=Math.min(cap-matched-pending,cash-mandatory-minimum-pending-p.buffer)
+ const remaining=Math.min(budgetRemaining-pendingBudget-fixedPending,cash-mandatory-minimum-pending-fixedPending-p.buffer)
  const [y,m]=month.split('-').map(Number),daysLeft=new Date(y,m,0).getDate()-Number(today.slice(8))+1
- return {ready:true as const,cash,mandatory,minimum,pending,remaining,daysLeft,perDay:Math.max(0,Math.floor(remaining/daysLeft))}
+ return {ready:true as const,cash,mandatory,minimum,pending,fixedPending,budgetRemaining,remaining,daysLeft,perDay:Math.max(0,Math.floor(remaining/daysLeft))}
 }
 /** Linked cash paid before the opening month must not be scheduled a second time. */
 export function deriveForecastBills(p:FinancePlan,transactions:Transaction[]):Bill[]{

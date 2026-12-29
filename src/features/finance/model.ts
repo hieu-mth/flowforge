@@ -23,6 +23,7 @@ export type FinancePlan = {
   firstFlexibleReduction: number
   goldPrice: number
   goldUnits: number
+  goldPurchaseStep?: number
   weddingMode: 'original' | 'alternative'
   cardName: string
   cardBalance: number
@@ -41,6 +42,11 @@ export type FinancePlan = {
 
 export const PLAN_KEY = 'flowforge.finance.v1'
 export const isMoney = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 1e12
+// Use hundredths of a chỉ for exact unit arithmetic; money is rounded to whole VND.
+export const goldTicks=(units:number)=>Math.round(units*100)
+export const goldValue=(units:number,price:number)=>{const ticks=goldTicks(units);return Math.floor(ticks/100)*price+Math.round(ticks%100*price/100)}
+export const goldUnitsLabel=(units:number)=>new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(units)
+const validGoldUnits=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000&&Math.abs(x*100-goldTicks(x))<1e-7
 const isText = (s: unknown): s is string => typeof s === 'string' && s.length <= 1000
 const day=(x:unknown)=>typeof x==='number'&&Number.isInteger(x)&&x>=0&&x<=31
 const nonempty = (s: unknown): s is string => isText(s) && !!s.trim()
@@ -61,7 +67,7 @@ function isBill(x: unknown): x is Bill {
   return obj(x) && nonempty(x.id) && nonempty(x.lender) && isDate(x.due) && isMoney(x.amount) && x.amount > 0 && typeof x.paid === 'boolean' && (x.paidAmount === undefined || (isMoney(x.paidAmount) && x.paidAmount <= x.amount && x.paid === (x.paidAmount === x.amount))) && (x.dueEstimated === undefined || typeof x.dueEstimated === 'boolean')
 }
 function isGoldPurchase(x: unknown): x is GoldPurchase {
-  return obj(x) && nonempty(x.id) && isDate(x.date) && typeof x.units === 'number' && Number.isInteger(x.units) && x.units > 0 && x.units <= 1000 && isMoney(x.unitPrice) && x.unitPrice > 0 && Number.isSafeInteger(x.units*x.unitPrice)
+  return obj(x) && nonempty(x.id) && isDate(x.date) && validGoldUnits(x.units) && x.units > 0 && isMoney(x.unitPrice) && x.unitPrice > 0 && Number.isSafeInteger(goldValue(x.units,x.unitPrice)) && goldValue(x.units,x.unitPrice)>0
 }
 function isWedding(x: unknown): x is WeddingLine {
   return obj(x) && nonempty(x.id) && nonempty(x.name) && isMoney(x.original) && isMoney(x.alternative) && (x.actual === null || isMoney(x.actual))
@@ -71,14 +77,14 @@ export function isFinancePlan(x: unknown): x is FinancePlan {
   if(x.openingNeedsReview!==undefined&&typeof x.openingNeedsReview!=='boolean')return false
   if((x.salaryDay!==undefined&&!day(x.salaryDay))||(x.bonusDay!==undefined&&!day(x.bonusDay))||(x.workingOpeningCash!==undefined&&x.workingOpeningCash!==null&&!isMoney(x.workingOpeningCash))||(x.goalMode!==undefined&&x.goalMode!=='wedding'&&x.goalMode!=='gold'))return false
   if (!['salary','bonus','openingCash','openingGoldCost','buffer','firstFixedReduction','firstFlexibleReduction','goldPrice','cardBalance','cardMinimum'].every(k => isMoney(x[k]))) return false
-  if (![x.openingGoldUnits,x.goldUnits].every(n => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 1000)) return false
+  if (![x.openingGoldUnits,x.goldUnits].every(validGoldUnits) || (x.goldPurchaseStep!==undefined&&(!validGoldUnits(x.goldPurchaseStep)||x.goldPurchaseStep<=0||x.goldPurchaseStep>1))) return false
   if (typeof x.cardApr !== 'number' || !Number.isFinite(x.cardApr) || x.cardApr < 0 || x.cardApr > 100) return false
   if (!nonempty(x.cardName) || !(x.cardAsOf === '' || isDate(x.cardAsOf)) || !(x.cardMinimumDue === '' || isDate(x.cardMinimumDue)) || !isText(x.sourceNote)) return false
   if (typeof x.cardVerified !== 'boolean' || typeof x.cardMinimumConfirmed !== 'boolean' || !['original','alternative'].includes(String(x.weddingMode))) return false
   return Array.isArray(x.budgets) && x.budgets.length <= 200 && x.budgets.every(isBudget) && unique(x.budgets) && new Set(x.budgets.map(b=>b.name.trim().toLocaleLowerCase('vi'))).size===x.budgets.length
     && Array.isArray(x.bills) && x.bills.length <= 500 && x.bills.every(isBill) && unique(x.bills)
     && Array.isArray(x.wedding) && x.wedding.length <= 200 && x.wedding.every(isWedding) && unique(x.wedding)
-    && (x.goldPurchases === undefined || (Array.isArray(x.goldPurchases) && x.goldPurchases.length <= 200 && x.goldPurchases.every(isGoldPurchase) && unique(x.goldPurchases) && Number.isSafeInteger(x.goldPurchases.reduce((n,g)=>n+g.units*g.unitPrice,0))))
+    && (x.goldPurchases === undefined || (Array.isArray(x.goldPurchases) && x.goldPurchases.length <= 200 && x.goldPurchases.every(isGoldPurchase) && unique(x.goldPurchases) && Number.isSafeInteger(x.goldPurchases.reduce((n,g)=>n+goldValue(g.units,g.unitPrice),0))))
 }
 export function blankPlan(today: string): FinancePlan {
   return { version: 1, startMonth: today.slice(0,7), salary: 0, bonus: 0, bonusMonth: today.slice(0,7), weddingDate: '', goalMode:'gold', salaryDay:0, bonusDay:0, workingOpeningCash:null,
@@ -100,8 +106,14 @@ export function budgetTotals(p: FinancePlan) {
   const flexible = sum(p.budgets.filter(x=>x.group==='flexible'), x=>x.cap)
   return {fixed, flexible, total: fixed + flexible, first: Math.max(0,fixed-p.firstFixedReduction)+Math.max(0,flexible-p.firstFlexibleReduction)}
 }
+export function monthlyBudget(p:FinancePlan,month:string) {
+  const b=budgetTotals(p)
+  const fixed=Math.max(0,b.fixed-(month===p.startMonth?p.firstFixedReduction:0))
+  const flexible=Math.max(0,b.flexible-(month===p.startMonth?p.firstFlexibleReduction:0))
+  return {fixed,flexible,total:fixed+flexible}
+}
 export function weddingTotals(p: FinancePlan) {
-  const gold = p.goldPrice * p.goldUnits
+  const gold = goldValue(p.goldUnits,p.goldPrice)
   const original = gold + sum(p.wedding, x=>x.original)
   const alternative = gold + sum(p.wedding, x=>x.alternative)
   return { gold, original, alternative, target: p.goalMode==='gold'?gold:p.weddingMode === 'original' ? original : alternative, recordedActual: sum(p.wedding,x=>x.actual??0) }
@@ -110,19 +122,22 @@ export function forecast(p: FinancePlan, horizon = 36) {
   const budget = budgetTotals(p)
   const wedding = weddingTotals(p)
   let balance = p.cardBalance, reserve = 0, fund = p.openingCash + p.openingGoldCost, goldUnits = p.openingGoldUnits, goldCost = p.openingGoldCost
-  let interestTotal = 0, arrears = 0
+  let interestTotal = 0, arrears = 0, workingCash=p.workingOpeningCash??0
   const rows = []
   for (let i=0; i<Math.min(36, Math.max(1,horizon)); i++) {
     const month = monthAdd(p.startMonth,i)
     const income = p.salary + (month === p.bonusMonth ? p.bonus : 0)
-    const fixed = Math.max(0,budget.fixed-(i===0?p.firstFixedReduction:0))
-    const flexible = Math.max(0,budget.flexible-(i===0?p.firstFlexibleReduction:0))
+    const {fixed,flexible}=monthlyBudget(p,month)
     // Kỳ trước tháng bắt đầu chưa trả vẫn phải có nguồn tiền; kỳ đã trả trước mốc không cộng lại.
     const due = p.bills.filter(b=>b.due.slice(0,7)===month || (i===0 && b.due.slice(0,7)<month && billRemaining(b)>0))
     const installments = sum(due,b=>b.due.slice(0,7)<month?billRemaining(b):b.amount)
     const cardOpening = balance
     const interest = Math.round(cardOpening*p.cardApr/1200)
-    const available = income-fixed-flexible-installments
+    const workingOpening=workingCash
+    // Verified payment cash outside the wedding fund covers obligations when income is insufficient.
+    const fromWorking=Math.min(workingCash,Math.max(0,fixed+flexible+installments-income))
+    workingCash-=fromWorking
+    const available = income-fixed-flexible-installments+fromWorking
     // A cash deficit is not silently financed. Cover carried funding gaps before
     // reserve, revolving-card payment, or new savings; opening goal assets stay separate.
     const shortfall = Math.max(0,-available)
@@ -131,22 +146,28 @@ export function forecast(p: FinancePlan, horizon = 36) {
     const availableAfterArrears=available-arrearsPayment
     // Verified minimum due is a part of card payment, not an additional balance.
     // If due before forecast start and unconfirmed, reserve the amount in first month.
-    const minimumDue=!p.cardMinimumConfirmed&&p.cardMinimumDue&&((i===0&&p.cardMinimumDue.slice(0,7)<=month)||p.cardMinimumDue.slice(0,7)===month)?Math.min(p.cardMinimum,cardOpening+interest):0
-    const minimumPaid=Math.min(minimumDue,Math.max(0,availableAfterArrears))
+    const minimumDue=!p.cardMinimumConfirmed&&((i===0&&(!p.cardMinimumDue||p.cardMinimumDue.slice(0,7)<=month))||p.cardMinimumDue.slice(0,7)===month)?Math.min(p.cardMinimum,cardOpening+interest):0
+    const fromWorkingMinimum=Math.min(workingCash,Math.max(0,minimumDue-Math.max(0,availableAfterArrears)))
+    workingCash-=fromWorkingMinimum
+    const allocatable=availableAfterArrears+fromWorkingMinimum
+    const minimumPaid=Math.min(minimumDue,Math.max(0,allocatable))
     const minimumShortfall=minimumDue-minimumPaid
-    const bufferContribution = Math.min(Math.max(0,availableAfterArrears-minimumPaid), Math.max(0,p.buffer-reserve))
+    const bufferContribution = Math.min(Math.max(0,allocatable-minimumPaid), Math.max(0,p.buffer-reserve))
     reserve += bufferContribution
-    const cardPayment = minimumPaid + Math.min(cardOpening+interest-minimumPaid, Math.max(0,availableAfterArrears-minimumPaid-bufferContribution))
+    const cardPayment = minimumPaid + Math.min(cardOpening+interest-minimumPaid, Math.max(0,allocatable-minimumPaid-bufferContribution))
     balance = cardOpening+interest-cardPayment
     interestTotal += interest
-    const contribution = availableAfterArrears-bufferContribution-cardPayment
+    const contribution = allocatable-bufferContribution-cardPayment
     fund += Math.max(0,contribution)
     let goldBuy = 0
-    if (arrears===0 && balance===0 && goldUnits<p.goldUnits && p.goldPrice>0 && fund-goldCost>=p.goldPrice) {
-      goldBuy=1; goldUnits++; goldCost+=p.goldPrice
+    const remainingTicks=Math.max(0,goldTicks(p.goldUnits)-goldTicks(goldUnits))
+    const purchaseTicks=Math.min(remainingTicks,goldTicks(p.goldPurchaseStep??1))
+    const purchase=purchaseTicks/100,price=goldValue(purchase,p.goldPrice)
+    if (arrears===0 && balance===0 && purchaseTicks>0 && price>0 && fund-goldCost>=price) {
+      goldBuy=purchase; goldUnits=(goldTicks(goldUnits)+purchaseTicks)/100; goldCost+=price
     }
     const futureBills = sum(p.bills.filter(b=>b.due.slice(0,7)>month),b=>b.amount)
-    rows.push({month,income,fixed,flexible,installments,due,cardOpening,interest,minimumDue,minimumPaid,minimumShortfall,cardPayment,cardClosing:balance,bufferContribution,reserve,contribution,fund,
+    rows.push({month,income,fixed,flexible,installments,due,workingOpening,workingUsed:fromWorking+fromWorkingMinimum,workingClosing:workingCash,cardOpening,interest,minimumDue,minimumPaid,minimumShortfall,cardPayment,cardClosing:balance,bufferContribution,reserve,contribution,fund,
       goldBuy,goldUnits,goldCost,cash:fund-goldCost,debt:balance+futureBills,shortfall,arrears,arrearsPayment})
   }
   const cutoff=p.weddingDate?p.weddingDate.slice(0,7):monthAdd(p.startMonth,Math.min(12,rows.length))
@@ -158,6 +179,6 @@ export function forecast(p: FinancePlan, horizon = 36) {
   const targetMonth=targetConfigured?(rows.find(r=>p.goalMode==='gold'?r.goldUnits>=p.goldUnits:r.fund>=wedding.target)?.month??null):null
   const goldAtCutoff=pastCutoff?0:beforeWedding.at(-1)?.goldUnits??p.openingGoldUnits
   const cardClear=p.cardBalance===0?null:rows.find(r=>r.cardClosing===0)?.month??null
-  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,(p.goldUnits-goldAtCutoff)*p.goldPrice-(beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,pastCutoff,targetConfigured,
+  return {rows,budget,wedding,weddingFund,gap:p.goalMode==='gold'?Math.max(0,goldValue(Math.max(0,(goldTicks(p.goldUnits)-goldTicks(goldAtCutoff))/100),p.goldPrice)-(pastCutoff?0:beforeWedding.at(-1)?.cash??p.openingCash)):Math.max(0,wedding.target-weddingFund),targetMonth,cardClear,interestTotal,cutoff,goldAtCutoff,pastCutoff,targetConfigured,
     covered:!pastCutoff&&cutoff<=monthAdd(p.startMonth,rows.length),shortfall:rows.some(r=>r.shortfall>0||r.minimumShortfall>0)}
 }
