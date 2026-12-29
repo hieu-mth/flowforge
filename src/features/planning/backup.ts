@@ -8,7 +8,7 @@ const LISTS = {
   'flowforge.recurring': isRecurring,
   'flowforge.goals': isGoal,
 }
-const BUDGET_KEY = 'flowforge.budget'
+const NUMBER_KEYS = ['flowforge.budget', 'flowforge.opening']
 
 function download(name: string, content: string, type: string) {
   const link = document.createElement('a')
@@ -19,7 +19,8 @@ function download(name: string, content: string, type: string) {
 }
 
 export function exportBackup() {
-  const data: Record<string, unknown> = { [BUDGET_KEY]: Number(localStorage.getItem(BUDGET_KEY)) || 0 }
+  const data: Record<string, unknown> = {}
+  for (const key of NUMBER_KEYS) data[key] = Number(localStorage.getItem(key)) || 0
   for (const key of Object.keys(LISTS)) data[key] = JSON.parse(localStorage.getItem(key) ?? '[]')
   download('so-chi-tieu-backup.json', JSON.stringify(data, null, 2), 'application/json')
 }
@@ -32,7 +33,7 @@ export function importBackup(text: string) {
     if (!Array.isArray(list) || !list.every((item) => isItem(item))) throw new Error('File không hợp lệ')
   }
   for (const key of Object.keys(LISTS)) localStorage.setItem(key, JSON.stringify(data[key]))
-  localStorage.setItem(BUDGET_KEY, String(Number(data[BUDGET_KEY]) || 0))
+  for (const key of NUMBER_KEYS) localStorage.setItem(key, String(Number(data[key]) || 0))
 }
 
 /** Ô bắt đầu bằng = + - @ được thêm dấu ' để Excel không chạy công thức */
