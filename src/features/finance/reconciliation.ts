@@ -1,9 +1,9 @@
 import {billPaidAmount,goldValue,goldUnitsLabel,monthlyBudget,type Bill,type FinancePlan} from './model.ts'
 import type {Transaction} from '../../types/transaction.ts'
 import type {LedgerData,MonthClose} from '../storage/schema.ts'
-import {budgetReport} from './overview.ts'
+import {budgetReport,recurringBudget} from './overview.ts'
 import {summarize} from '../transactions/calculations.ts'
-import {shiftMonth,isCalendarDate} from '../../utils/date.ts'
+import {shiftMonth,isCalendarDate,isCloseTimestamp} from '../../utils/date.ts'
 export function deriveBills(p:FinancePlan,transactions:Transaction[],before?:string):Bill[]{
  const linked=new Map<string,number>()
  for(const t of transactions)if(t.type==='expense'&&t.debtId&&(!before||t.date<before))linked.set(t.debtId,(linked.get(t.debtId)??0)+t.amount)
@@ -23,12 +23,12 @@ export function calculateClose(data:LedgerData,month:string,opening:number){
  const {income,expense}=summarize(data.transactions.filter(t=>t.date.startsWith(month)))
  return {opening:base,income,expense,expected:base+income-expense,previous}
 }
-export function closeMonth(data:LedgerData,month:string,opening:number,confirmed:number,currentMonth:string){
- if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||month>=currentMonth)throw Error('Chỉ chốt tháng đã kết thúc.')
+export function closeMonth(data:LedgerData,month:string,opening:number,confirmed:number,currentMonth:string,closedAt=new Date().toISOString()){
+ if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||month>=currentMonth||!isCloseTimestamp(month,closedAt))throw Error('Chỉ chốt tháng đã kết thúc.')
  if(data.closes.some(c=>c.month>=month))throw Error('Chốt theo thứ tự thời gian; mở lại kỳ mới hơn trước.')
  const c=calculateClose(data,month,opening)
  if(!Number.isSafeInteger(c.opening)||!Number.isSafeInteger(confirmed)||c.opening<0||confirmed<0||c.expected!==confirmed)throw Error('Số dư không khớp. Đối soát và ghi khoản chênh lệch thực tế trước khi chốt.')
- const result:MonthClose={month,opening:c.opening,closing:confirmed,income:c.income,expense:c.expense,closedAt:new Date().toISOString()}
+ const result:MonthClose={month,opening:c.opening,closing:confirmed,income:c.income,expense:c.expense,closedAt}
  data.closes.push(result);return result
 }
 export function reopenMonth(data:LedgerData,month:string){
@@ -62,9 +62,8 @@ export function safeAllowance(data:LedgerData,today:string){
  const pending=unpaidRecurring.reduce((n,r)=>n+r.amount,0)
  const report=budgetReport(p.budgets,current,month)
  const cap=monthlyBudget(p,month)
- const names=new Map(p.budgets.map(b=>[b.name,b.group]))
- const pendingBudget=unpaidRecurring.filter(r=>names.has(r.category)).reduce((n,r)=>n+r.amount,0)
- const pendingFixed=unpaidRecurring.filter(r=>names.get(r.category)==='fixed').reduce((n,r)=>n+r.amount,0)
+ const pendingBudget=unpaidRecurring.filter(r=>!!recurringBudget(p.budgets,r)).reduce((n,r)=>n+r.amount,0)
+ const pendingFixed=unpaidRecurring.filter(r=>recurringBudget(p.budgets,r)?.group==='fixed').reduce((n,r)=>n+r.amount,0)
  const fixedSpent=report.rows.filter(b=>b.group==='fixed').reduce((n,b)=>n+b.spent,0)
  // Reserve the remaining fixed budget even if it hasn't been added to recurring bills.
  // An unpaid recurring charge matching a fixed category is reserved once.

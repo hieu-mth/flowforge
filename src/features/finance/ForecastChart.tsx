@@ -30,7 +30,7 @@ export function ForecastChart({rows,target}:{rows:Row[];target:number}){
  const line=(key:'fund'|'debt')=>rows.map((r,i)=>(i?'L':'M')+x(i)+' '+y(r[key])).join(' ')
  const area=line('fund')+' L'+x(rows.length-1)+' '+y(0)+' L'+x(0)+' '+y(0)+' Z'
  return <div className={compact?"forecast-chart chart-compact":"forecast-chart"} ref={container}>
-  <div className="chart-legend"><span><i className="legend-fund"/> Quỹ dự kiến</span><span><i className="legend-debt"/> Dư nợ theo lịch</span><span><i className="legend-target"/> Mục tiêu</span></div>
+  <div className="chart-legend"><span><i className="legend-fund"/> Quỹ dự kiến</span><span><i className="legend-debt"/> Dư nợ theo lịch</span>{target>0&&<span><i className="legend-target"/> Mục tiêu</span>}</div>
   <svg className="forecast-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Biểu đồ quỹ và dư nợ theo lịch theo tháng, xem số liệu chính xác trong bảng dự báo">
    <defs><linearGradient id="finance-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".25"/><stop offset="100%" stopColor="var(--accent)" stopOpacity=".015"/></linearGradient></defs>
    {[0,1,2,3,4].map(i=>{const value=low+(high-low)*i/4;return <g key={i}><line x1={left} y1={y(value)} x2={w-right} y2={y(value)} stroke="var(--line)"/><text x={left-9} y={y(value)+4} textAnchor="end">{short.format(value)} đ</text></g>})}

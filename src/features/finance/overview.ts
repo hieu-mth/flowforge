@@ -1,5 +1,9 @@
 import type { Transaction } from '../../types/transaction.ts'
 import { billRemaining, type Bill, type BudgetLine } from './model.ts'
+/** Use stable category identity for planned recurring charges; legacy entries may match by name. */
+export function recurringBudget(budgets:BudgetLine[],r:{budgetId?:string;category:string}){
+ return r.budgetId?budgets.find(b=>b.id===r.budgetId):budgets.find(b=>b.name===r.category)
+}
 /** Actual spending exactly matched to the user's plan categories; never guess aliases. */
 export function budgetReport(budgets:BudgetLine[],all:Transaction[],month:string){
  const names=new Map(budgets.map(b=>[b.name,b.id])),ids=new Set(budgets.map(b=>b.id))

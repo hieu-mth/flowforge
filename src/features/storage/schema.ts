@@ -1,6 +1,7 @@
 import {billPaidAmount,goldValue,isFinancePlan,PLAN_KEY,type FinancePlan} from '../finance/model.ts'
 import {isTransaction} from '../transactions/calculations.ts'
 import {isCategoryLimit,isGoal,isRecurring,type CategoryLimit,type Goal,type Recurring} from '../planning/models.ts'
+import {isCloseTimestamp} from '../../utils/date.ts'
 import type {Transaction} from '../../types/transaction.ts'
 
 export interface MonthClose {month:string;opening:number;closing:number;income:number;expense:number;closedAt:string}
@@ -13,7 +14,7 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 const amount=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&Math.abs(x)<=1e12
 const number=(x:unknown)=>amount(x)&&Number(x)>=0
 const list=<T extends {id:string}>(x:unknown,check:(v:unknown)=>v is T,max:number):x is T[]=>Array.isArray(x)&&x.length<=max&&x.every(check)&&new Set(x.map(v=>v.id)).size===x.length
-const close=(x:unknown):x is MonthClose=>obj(x)&&typeof x.month==='string'&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(x.month)&&amount(x.opening)&&amount(x.closing)&&number(x.income)&&number(x.expense)&&typeof x.closedAt==='string'&&!Number.isNaN(Date.parse(x.closedAt))&&Number(x.opening)+Number(x.income)-Number(x.expense)===Number(x.closing)
+const close=(x:unknown):x is MonthClose=>obj(x)&&typeof x.month==='string'&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(x.month)&&amount(x.opening)&&amount(x.closing)&&number(x.income)&&number(x.expense)&&isCloseTimestamp(x.month,x.closedAt)&&Number(x.opening)+Number(x.income)-Number(x.expense)===Number(x.closing)
 export function isLedgerData(x:unknown):x is LedgerData{
  if(!obj(x)||!list(x.transactions,isTransaction,100000)||!list(x.limits,isCategoryLimit,500)||!list(x.recurring,isRecurring,500)||!list(x.goals,isGoal,500)||!number(x.budget)||!number(x.opening)||(x.otherGoalCash!==undefined&&x.otherGoalCash!==null&&!number(x.otherGoalCash))||!(x.plan===null||isFinancePlan(x.plan))||!Array.isArray(x.closes)||x.closes.length>1200||!x.closes.every(close)||new Set(x.closes.map(c=>c.month)).size!==x.closes.length)return false
  // Avoid unsafe aggregate arithmetic, and verify that closed snapshots still match the immutable ledger.

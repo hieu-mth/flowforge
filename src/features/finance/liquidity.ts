@@ -1,4 +1,4 @@
-import {billRemaining,type FinancePlan,type forecast} from './model.ts'
+import {scheduledBillAmount,type FinancePlan,type forecast} from './model.ts'
 export type CashEvent={date:string;label:string;inflow:number;outflow:number;estimated:boolean;unfunded?:number}
 const dayCount=(month:string)=>{const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m,0)).getUTCDate()}
 const dateAt=(month:string,day:number)=>month+'-'+String(Math.min(dayCount(month),Math.max(1,day))).padStart(2,'0')
@@ -25,7 +25,7 @@ export function liquidityForecast(p:FinancePlan,rows:ReturnType<typeof forecast>
   const undated=r.fixed+r.flexible-assigned
   const base=Math.floor(undated/days),rem=undated%days
   for(let i=1;i<=days;i++)add(dateAt(r.month,i),'Sinh hoạt phân bổ (ước tính)',0,base+(i<=rem?1:0),true)
-  for(const b of r.due)add(b.due.slice(0,7)<r.month?dateAt(r.month,1):b.due,b.lender,0,b.due.slice(0,7)<r.month?billRemaining(b):b.amount,!!b.dueEstimated)
+  for(const b of r.due)add(b.due.slice(0,7)<r.month?dateAt(r.month,1):b.due,b.lender,0,scheduledBillAmount(b,p.startMonth),!!b.dueEstimated)
   if(r.minimumDue>0)events.push({date:p.cardMinimumDue.slice(0,7)<r.month?dateAt(r.month,1):p.cardMinimumDue,label:'Tối thiểu thẻ đến hạn'+(r.minimumShortfall?' (chưa đủ '+r.minimumShortfall.toLocaleString('vi-VN')+' đ)':''),inflow:0,outflow:r.minimumPaid,estimated:false,unfunded:r.minimumShortfall})
   add(dateAt(r.month,days),'Trả thêm thẻ',0,Math.max(0,r.cardPayment-r.minimumPaid),true)
   add(dateAt(r.month,days),'Giữ đệm',0,r.bufferContribution,true)

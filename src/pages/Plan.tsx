@@ -4,7 +4,7 @@ import type { Transaction } from '../types/transaction'
 import {dueDate,isRecurring,type Recurring} from '../features/planning/models'
 import {today} from '../utils/date'
 import {useLedger} from '../features/storage/useLedger'
-import {budgetReport} from '../features/finance/overview'
+import {budgetReport,recurringBudget} from '../features/finance/overview'
 import { Budget } from '../features/transactions/Budget'
 import { MoneyInput } from '../features/transactions/MoneyInput'
 import { CATEGORIES } from '../features/transactions/categories'
@@ -22,6 +22,8 @@ interface Props {
 
 export function Plan({ month, visible, onAdd }: Props) {
   const {doc}=useLedger()
+  const budgets=doc.data.plan?.budgets??[]
+  const recurrenceCategories=[...new Set([...CATEGORIES.expense,...budgets.map(b=>b.name)])]
   const recurring = useStoredList('flowforge.recurring', isRecurring)
 
   const [record,setRecord]=useState<Recurring|null>(null)
@@ -39,7 +41,7 @@ export function Plan({ month, visible, onAdd }: Props) {
   async function addRecurring(event: SubmitEvent) {
     event.preventDefault()
     if (!valid||busy) return
-    setBusy(true);try{if(!await recurring.upsert({ id: crypto.randomUUID(), name: name.trim(), category, amount, day }))return}finally{setBusy(false)}
+    setBusy(true);try{if(!await recurring.upsert({ id: crypto.randomUUID(), name: name.trim(), category, budgetId:budgets.find(b=>b.name===category)?.id, amount, day }))return}finally{setBusy(false)}
     setName('')
     setAmount(0)
   }
@@ -62,7 +64,7 @@ export function Plan({ month, visible, onAdd }: Props) {
                   <span className="icon"><CategoryIcon category={r.category} /></span>
                   <div className="grow">
                     {r.name}
-                    <small>Ngày {r.day} · {formatCurrency(r.amount)}</small>
+                    <small>Ngày {r.day} · {formatCurrency(r.amount)} · {recurringBudget(budgets,r)?.name??r.category}</small>
                   </div>
                   <button
                     type="button"
@@ -85,7 +87,7 @@ export function Plan({ month, visible, onAdd }: Props) {
           <h2>Thêm khoản định kỳ</h2>
           <input aria-label="Tên khoản" placeholder="Tên khoản (vd: Tiền nhà)" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           <select aria-label="Danh mục" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.expense.map((c) => <option key={c}>{c}</option>)}
+            {recurrenceCategories.map((c) => <option key={c}>{c}</option>)}
           </select>
           <MoneyInput label="Số tiền" value={amount} onChange={setAmount} />
           <label>
@@ -96,7 +98,7 @@ export function Plan({ month, visible, onAdd }: Props) {
         </form>
         {recurring.saveFailed && <p role="alert">Không lưu được dữ liệu vào trình duyệt.</p>}
       </div>
-      <dialog ref={recordDialog} aria-label="Ghi khoản định kỳ" onClose={()=>setRecord(null)}>{record&&<form className="card stack" onSubmit={async e=>{e.preventDefault();if(busy||recordDate>today()||recordDate.slice(0,7)!==month||recordAmount<=0)return;setBusy(true);try{if(await onAdd({type:'expense',amount:recordAmount,category:record.category,budgetId:doc.data.plan?.budgets.find(b=>b.name===record.category)?.id,date:recordDate,note:record.name,recurringId:record.id})){recordDialog.current?.close();setRecord(null)}}finally{setBusy(false)}}}><h2>Ghi nhận {record.name}</h2><small>Chỉ ghi sau khi đã thanh toán thật; ngày đến hạn không tự động thành ngày trả.</small><label className="field">Ngày thực trả<input type="date" value={recordDate} max={today()} required onChange={e=>setRecordDate(e.target.value)}/></label><MoneyInput label="Số tiền thực trả" value={recordAmount} onChange={setRecordAmount}/><button type="submit" className="primary" disabled={busy||recordAmount<=0||recordDate.slice(0,7)!==month||recordDate>today()}>Ghi khoản chi</button><button type="button" disabled={busy} onClick={()=>recordDialog.current?.close()}>Hủy</button></form>}</dialog>
+      <dialog ref={recordDialog} aria-label="Ghi khoản định kỳ" onClose={()=>setRecord(null)}>{record&&<form className="card stack" onSubmit={async e=>{e.preventDefault();if(busy||recordDate>today()||recordDate.slice(0,7)!==month||recordAmount<=0)return;setBusy(true);try{if(await onAdd({type:'expense',amount:recordAmount,category:recurringBudget(budgets,record)?.name??record.category,budgetId:record.budgetId??recurringBudget(budgets,record)?.id,date:recordDate,note:record.name,recurringId:record.id})){recordDialog.current?.close();setRecord(null)}}finally{setBusy(false)}}}><h2>Ghi nhận {record.name}</h2><small>Chỉ ghi sau khi đã thanh toán thật; ngày đến hạn không tự động thành ngày trả.</small><label className="field">Ngày thực trả<input type="date" value={recordDate} max={today()} required onChange={e=>setRecordDate(e.target.value)}/></label><MoneyInput label="Số tiền thực trả" value={recordAmount} onChange={setRecordAmount}/><button type="submit" className="primary" disabled={busy||recordAmount<=0||recordDate.slice(0,7)!==month||recordDate>today()}>Ghi khoản chi</button><button type="button" disabled={busy} onClick={()=>recordDialog.current?.close()}>Hủy</button></form>}</dialog>
     </div>
   )
 }

@@ -1,29 +1,29 @@
 import {CalendarRange, CircleAlert, CreditCard, PiggyBank, TrendingUp, Clock} from 'lucide-react'
 import {Metric, Section} from '../FinanceFields'
 import {monthLabel, dateLabel} from '../labels'
-import {billRemaining,goldUnitsLabel} from '../model'
+import {scheduledBillAmount,goldUnitsLabel} from '../model'
 
 import {formatCurrency as money} from '../../../utils/formatCurrency'
 
 import {ForecastChart} from '../ForecastChart'
 import type {FinanceViewModel} from '../viewTypes'
 export function MonthsView(props:Pick<FinanceViewModel,'p'|'f'|'timing'|'range'|'setRange'|'monthRow'|'setFocusedMonth'>){
- const {f,timing,range,setRange,monthRow,setFocusedMonth}=props
+ const {p,f,timing,range,setRange,monthRow,setFocusedMonth}=props
  if(!f)return null
  return <>
    <div className="finance-metrics">
-    <Metric title="Quỹ dự kiến trước cưới" value={f.pastCutoff?'—':money(f.weddingFund)} detail={f.pastCutoff?'Mốc mục tiêu đã trước đầu kỳ':!f.targetConfigured?'Chưa đặt mục tiêu':'Khoảng thiếu '+money(f.gap)} icon={<PiggyBank size={18}/>}/>
+    <Metric title={p.weddingDate?'Quỹ dự kiến trước cưới':'Quỹ dự kiến tại mốc 12 tháng'} value={f.pastCutoff?'—':money(f.weddingFund)} detail={f.pastCutoff?'Mốc mục tiêu đã trước đầu kỳ':f.targetUnpriced?'Chưa nhập giá vàng':!f.targetConfigured?'Chưa đặt mục tiêu':'Khoảng thiếu '+money(f.gap)} icon={<PiggyBank size={18}/>}/>
     <Metric title="Hết nợ thẻ dự kiến" value={monthLabel(f.cardClear)} detail={'Lãi ước tính '+money(f.interestTotal)} icon={<CreditCard size={18}/>}/>
     <Metric title="Tháng có rủi ro" value={String(f.rows.filter(r=>r.arrears>0||r.minimumShortfall>0).length)} detail="Còn thiếu dòng tiền nghĩa vụ" icon={<CircleAlert size={18}/>}/>
    </div>
    <div className="overview-grid forecast-overview">
     <Section title="Dòng tiền theo kỳ" icon={<TrendingUp size={18}/>}>
      <div className="segmented" aria-label="Số tháng dự báo">{[6,12,36].map(n=><button key={n} aria-pressed={range===n} onClick={()=>setRange(n)}>{n} tháng</button>)}</div>
-     <ForecastChart rows={f.rows.slice(0,range)} target={f.wedding.target}/>
+     <ForecastChart rows={f.rows.slice(0,range)} target={f.targetConfigured&&p.goalMode!=='gold'?f.wedding.target:0}/>
     </Section>
     {monthRow&&<Section title="Phân bổ tháng đang xem" icon={<CalendarRange size={18}/>}>
      <select aria-label="Tháng chi tiết" value={monthRow.month} onChange={e=>setFocusedMonth(e.target.value)}>{f.rows.map(r=><option key={r.month} value={r.month}>{monthLabel(r.month)}</option>)}</select>
-     <div className="finance-summary"><span>Tiền vào</span><b>{money(monthRow.income)}</b><span>Tiền thanh toán đầu kỳ</span><b>{money(monthRow.workingOpening)}</b><span>Dùng tiền đầu kỳ cho nghĩa vụ</span><b>{money(monthRow.workingUsed)}</b><span>Tiền thanh toán còn lại</span><b>{money(monthRow.workingClosing)}</b><span>Sinh hoạt</span><b>{money(monthRow.fixed+monthRow.flexible)}</b><span>Nợ định kỳ</span><b>{money(monthRow.installments)}</b>{monthRow.due.map(b=><div className="summary-row subsummary" key={b.id}><small>{b.lender}</small><small>{money(b.due.slice(0,7)<monthRow.month?billRemaining(b):b.amount)}</small></div>)}<span>Bù thiếu kỳ trước</span><b>{money(monthRow.arrearsPayment)}</b><span>Thiếu còn phải bù</span><b className={monthRow.arrears>0?'bad':''}>{money(monthRow.arrears)}</b><span>Tối thiểu đã dự kiến trả</span><b>{money(monthRow.minimumPaid)}</b><span>Thiếu tối thiểu</span><b className={monthRow.minimumShortfall>0?'bad':''}>{money(monthRow.minimumShortfall)}</b><span>Trả thẻ (gồm lãi)</span><b>{money(monthRow.cardPayment)}</b><span>Đệm giữ lại</span><b>{money(monthRow.bufferContribution)}</b><span>Quỹ tháng</span><b className={monthRow.contribution<0?'bad':''}>{money(monthRow.contribution)}</b><span>Quỹ lũy kế</span><b>{money(monthRow.fund)}</b></div>
+     <div className="finance-summary"><span>Tiền vào</span><b>{money(monthRow.income)}</b><span>Tiền thanh toán đầu kỳ</span><b>{money(monthRow.workingOpening)}</b><span>Dùng tiền đầu kỳ cho nghĩa vụ</span><b>{money(monthRow.workingUsed)}</b><span>Tiền thanh toán còn lại</span><b>{money(monthRow.workingClosing)}</b><span>Sinh hoạt</span><b>{money(monthRow.fixed+monthRow.flexible)}</b><span>Nợ định kỳ</span><b>{money(monthRow.installments)}</b>{monthRow.due.map(b=><div className="summary-row subsummary" key={b.id}><small>{b.lender}</small><small>{money(scheduledBillAmount(b,p.startMonth))}</small></div>)}<span>Bù thiếu kỳ trước</span><b>{money(monthRow.arrearsPayment)}</b><span>Thiếu còn phải bù</span><b className={monthRow.arrears>0?'bad':''}>{money(monthRow.arrears)}</b><span>Tối thiểu đã dự kiến trả</span><b>{money(monthRow.minimumPaid)}</b><span>Thiếu tối thiểu</span><b className={monthRow.minimumShortfall>0?'bad':''}>{money(monthRow.minimumShortfall)}</b><span>Trả thẻ (gồm lãi)</span><b>{money(monthRow.cardPayment)}</b><span>Đệm giữ lại</span><b>{money(monthRow.bufferContribution)}</b><span>Quỹ tháng</span><b className={monthRow.contribution<0?'bad':''}>{money(monthRow.contribution)}</b><span>Quỹ lũy kế</span><b>{money(monthRow.fund)}</b></div>
     </Section>}
    </div>
    <Section title="Dòng tiền theo ngày · kiểm tra khả năng đúng hạn" icon={<Clock size={18}/>}>

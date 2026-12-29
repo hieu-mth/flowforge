@@ -12,10 +12,10 @@ test('linked bill payment derives remaining balance from actual ledger without d
 })
 test('close only ended month with matching cash; carry previous closing; reopen latest only',()=>{
  const d=emptyData();d.transactions=[{id:'a',type:'income',amount:200,category:'Lương',date:'2027-01-10'}]
- assert.throws(()=>closeMonth(d,'2027-01',100,299,'2027-02'))
- closeMonth(d,'2027-01',100,300,'2027-02');assert.throws(()=>assertMonthOpen(d,'2027-01-02'))
+ assert.throws(()=>closeMonth(d,'2027-01',100,299,'2027-02','2027-02-01T00:00:00Z'))
+ closeMonth(d,'2027-01',100,300,'2027-02','2027-02-01T00:00:00Z');assert.throws(()=>assertMonthOpen(d,'2027-01-02'))
  assert.equal(calculateClose(d,'2027-02',999).opening,300)
- closeMonth(d,'2027-02',999,300,'2027-03');assert.throws(()=>reopenMonth(d,'2027-01'));reopenMonth(d,'2027-02');assert.equal(d.closes.length,1);assert.ok(isLedgerData(d))
+ closeMonth(d,'2027-02',999,300,'2027-03','2027-03-01T00:00:00Z');assert.throws(()=>reopenMonth(d,'2027-01'));reopenMonth(d,'2027-02');assert.equal(d.closes.length,1);assert.ok(isLedgerData(d))
 })
 
 test('payments before a new forecast opening reduce future scheduled obligation exactly once',()=>{

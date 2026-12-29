@@ -359,3 +359,5 @@ dialog.confirm form{display:flex;justify-content:flex-end;gap:8px}
  .editor-table td:last-child{display:flex;gap:6px;justify-self:stretch;justify-content:flex-end;flex-wrap:wrap}
  .finance-top.dirty-toolbar{top:57px}
 }
+
+.paid-date{display:grid;gap:3px;margin-top:5px}.paid-date small{font-size:.72rem}
