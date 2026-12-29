@@ -1,3 +1,4 @@
+import {isCalendarDate} from '../../utils/date.ts'
 /** Hạn mức chi theo danh mục, id là tên danh mục */
 export interface CategoryLimit {
   id: string
@@ -22,26 +23,26 @@ export interface Goal {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-const isAmount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0
+const isAmount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0 && (v as number)<=1e12
 
 export const isCategoryLimit = (v: unknown): v is CategoryLimit =>
-  isObject(v) && typeof v.id === 'string' && isAmount(v.limit)
+  isObject(v) && typeof v.id === 'string' && v.id.trim().length>0 && isAmount(v.limit)
 
 export const isRecurring = (v: unknown): v is Recurring =>
   isObject(v) &&
-  typeof v.id === 'string' &&
-  typeof v.name === 'string' &&
-  typeof v.category === 'string' &&
+  typeof v.id === 'string' && v.id.trim().length>0 &&
+  typeof v.name === 'string' && v.name.trim().length>0 &&
+  typeof v.category === 'string' && v.category.trim().length>0 &&
   isAmount(v.amount) &&
   isAmount(v.day) &&
   v.day <= 31
 
 export const isGoal = (v: unknown): v is Goal =>
   isObject(v) &&
-  typeof v.id === 'string' &&
-  typeof v.name === 'string' &&
+  typeof v.id === 'string' && v.id.trim().length>0 &&
+  typeof v.name === 'string' && v.name.trim().length>0 &&
   isAmount(v.target) &&
-  (v.deadline === undefined || typeof v.deadline === 'string')
+  (v.deadline === undefined || isCalendarDate(v.deadline))
 
 /** Số tiền cần để dành mỗi tháng để kịp hạn (tính cả tháng hiện tại) */
 // saved được tính từ thu chi, không lưu trong mục tiêu

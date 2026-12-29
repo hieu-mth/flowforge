@@ -1,18 +1,18 @@
-import { ArrowDownToLine, ArrowDownLeft, ArrowUpRight, DatabaseBackup, Search, Wallet } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { ArrowDownToLine, ArrowDownLeft, ArrowUpRight, Search, Wallet } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { Transaction } from '../types/transaction'
-import { exportBackup, exportCsv, importBackup } from '../features/planning/backup'
+import { exportCsv } from '../features/transactions/exportCsv'
 import { TransactionForm } from '../features/transactions/TransactionForm'
 import { TransactionList } from '../features/transactions/TransactionList'
+import {today} from '../utils/date'
 import { summarize } from '../features/transactions/calculations'
-import { confirmDialog } from '../utils/confirmDialog'
 import { formatCurrency } from '../utils/formatCurrency'
 
 interface Props {
   all: Transaction[]
   visible: Transaction[]
-  onSave: (transaction: Transaction) => void
-  onRemove: (id: string) => void
+  onSave: (transaction: Transaction, expected?:Transaction) => Promise<boolean>
+  onRemove: (id: string, expected?:Transaction) => Promise<boolean>
 }
 const PAGE_SIZE=40
 export function Transactions({ all, visible, onSave, onRemove }: Props) {
@@ -27,17 +27,10 @@ export function Transactions({ all, visible, onSave, onRemove }: Props) {
   const base=allMonths?all:visible
   const categories=[...new Set(base.map(t=>t.category))].sort((a,b)=>a.localeCompare(b,'vi'))
   const found = base.filter(t=>(type==='all'||t.type===type)&&(!category||t.category===category)&&`${t.category} ${t.note??''} ${t.date}`.toLocaleLowerCase('vi').includes(keyword)).sort((a,b)=>b.date.localeCompare(a.date))
-  const { income, expense, balance } = summarize(found)
+  const { income, expense, balance } = summarize(found.filter(t=>t.date<=today()))
   const count=Math.max(1,Math.ceil(found.length/PAGE_SIZE)),current=Math.min(page,count-1)
   useEffect(()=>{if(editing&&!editor.current?.open)editor.current?.showModal()},[editing])
   function closeEditor(){editor.current?.close();setEditing(undefined)}
-  async function restore(event: ChangeEvent<HTMLInputElement>) {
-    const input=event.target,file=input.files?.[0];input.value='';if(!file)return
-    const ok=await confirmDialog({title:'Khôi phục dữ liệu',message:'Dữ liệu hiện tại sẽ bị thay thế theo nội dung bản sao lưu. Hãy sao lưu trước nếu cần.',confirmText:'Khôi phục'})
-    if(!ok)return
-    try{if(file.size>10_000_000)throw Error('large file');importBackup(await file.text());location.reload()}
-    catch{await confirmDialog({title:'Lỗi',message:'Không đọc được file sao lưu. Dữ liệu không được thay thế bằng file không hợp lệ.',confirmText:'Đóng',hideCancel:true})}
-  }
   return <>
     <div className="finance-metrics">
       {[['Tổng thu đang lọc',income,ArrowDownLeft],['Tổng chi đang lọc',expense,ArrowUpRight],['Số dư đang lọc',balance,Wallet]].map(([label,value,Icon])=>{
@@ -57,9 +50,9 @@ export function Transactions({ all, visible, onSave, onRemove }: Props) {
     </section>
     <TransactionList title={'Nhật ký giao dịch · '+found.length+' mục'} transactions={found.slice(current*PAGE_SIZE,(current+1)*PAGE_SIZE)} onRemove={onRemove} onEdit={setEditing}/>
     {count>1&&<div className="pagination"><button disabled={current===0} onClick={()=>setPage(current-1)}>Trước</button><span>Trang {current+1}/{count}</span><button disabled={current===count-1} onClick={()=>setPage(current+1)}>Sau</button></div>}
-    <details className="card backup-details"><summary><DatabaseBackup size={17}/> Sao lưu / khôi phục toàn bộ dữ liệu</summary><p className="caption">Bao gồm nhật ký và kế hoạch đã lưu. Không tải lên máy chủ.</p><div className="finance-toolbar"><button type="button" onClick={()=>{try{exportBackup()}catch{void confirmDialog({title:'Lỗi sao lưu',message:'Không đọc được dữ liệu đã lưu. Kiểm tra kế hoạch trước khi thử lại.',confirmText:'Đóng',hideCancel:true})}}}>Sao lưu toàn bộ</button><label className="file-action">Khôi phục từ file<input type="file" accept=".json,application/json" onChange={restore}/></label></div></details>
+    <p className="caption"><a href="#/du-lieu">Sao lưu và khôi phục tại Dữ liệu &amp; sao lưu →</a></p>
     <dialog ref={editor} aria-label="Sửa giao dịch" onClose={()=>setEditing(undefined)}>
-      {editing&&<TransactionForm key={editing.id} initial={editing} onCancel={closeEditor} onSubmit={input=>{onSave({...input,id:editing.id});closeEditor()}}/>}
+      {editing&&<TransactionForm key={editing.id} initial={editing} onCancel={closeEditor} onSubmit={async input=>{const ok=await onSave({...input,id:editing.id},editing);if(ok)closeEditor();return ok}}/>}
     </dialog>
   </>
 }

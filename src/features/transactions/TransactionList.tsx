@@ -2,11 +2,12 @@ import { Pencil, Trash2 } from 'lucide-react'
 import type { Transaction } from '../../types/transaction'
 import { confirmDialog } from '../../utils/confirmDialog'
 import { formatCurrency } from '../../utils/formatCurrency'
+import {today} from '../../utils/date'
 import { CategoryIcon } from './CategoryIcon'
 
 interface Props {
   transactions: Transaction[]
-  onRemove?: (id: string) => void
+  onRemove?: (id: string,expected?:Transaction) => Promise<boolean>
   onEdit?: (transaction: Transaction) => void
   title?: string
 }
@@ -31,7 +32,7 @@ export function TransactionList({ transactions, onRemove, onEdit, title = 'Giao 
                   <span className="icon"><CategoryIcon category={t.category} /></span>
                   <div className="grow">
                     {t.category}
-                    {t.note && <small>{t.note}</small>}
+                    {t.note && <small>{t.note}</small>}{t.date>today()&&<small>Dự kiến (không tính thực tế)</small>}{(t.debtId||t.cardPayment)&&<small>Liên kết trả nợ</small>}{t.weddingId&&<small>Liên kết chi cưới</small>}{t.goldPurchaseId&&<small>Liên kết mua vàng</small>}
                   </div>
                   <span className={`number ${t.type}`}>
                     {t.type === 'income' ? '+' : '−'}
@@ -48,7 +49,7 @@ export function TransactionList({ transactions, onRemove, onEdit, title = 'Giao 
                     className="remove"
                     aria-label={`Xóa ${t.category} ${formatCurrency(t.amount)}`}
                     onClick={async () => {
-                      if (await confirmDialog({ title: 'Xóa giao dịch', message: `Xóa ${t.category} ${formatCurrency(t.amount)}?` })) onRemove(t.id)
+                      if (await confirmDialog({ title: 'Xóa giao dịch', message: `Xóa ${t.category} ${formatCurrency(t.amount)}?` })) void onRemove(t.id,t)
                     }}
                   >
                     <Trash2 size={16} aria-hidden="true" />

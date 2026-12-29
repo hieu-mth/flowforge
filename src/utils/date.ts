@@ -11,3 +11,9 @@ export function shiftMonth(month: string, delta: number): string {
   const date = new Date(year, m - 1 + delta, 1)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
+
+export function isCalendarDate(value:unknown):value is string {
+ if(typeof value!=='string'||!/^20\d{2}-\d{2}-\d{2}$/.test(value))return false
+ const d=new Date(value+'T00:00:00Z')
+ return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===value
+}

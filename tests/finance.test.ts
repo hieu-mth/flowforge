@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {blankPlan,forecast,isFinancePlan,weddingTotals,persistPlan} from '../src/features/finance/model.ts'
+import {blankPlan,forecast,isFinancePlan,weddingTotals} from '../src/features/finance/model.ts'
 function example(){
  const p=blankPlan('2027-01-01')
- return {...p,salary:10000000,bonus:4000000,bonusMonth:'2027-01',weddingDate:'2027-04-15',buffer:1000000,
+ return {...p,goalMode:'wedding' as const,salary:10000000,bonus:4000000,bonusMonth:'2027-01',weddingDate:'2027-04-15',buffer:1000000,
  cardBalance:6000000,cardApr:36, goldPrice:2000000,goldUnits:2,
  budgets:[{id:'one',name:'Sinh hoạt',group:'fixed' as const,cap:3000000,previous:4000000}],
  bills:[{id:'a',lender:'Ví',due:'2027-01-10',amount:2000000,paid:false},{id:'b',lender:'Ví',due:'2027-02-10',amount:1000000,paid:false}],
@@ -51,14 +51,6 @@ test('no automatic minimum-payment deduction and target mode stays unchanged on 
  assert.equal(forecast(p).weddingFund,before.weddingFund)
 })
 
-test('stale plan tab cannot overwrite newer saved state',()=>{
- const map=new Map<string,string>()
- const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}}
- const p=example();const baseline=persistPlan(storage,null,p)
- const changed={...p,salary:11000000};const fresh=persistPlan(storage,baseline,changed)
- assert.throws(()=>persistPlan(storage,baseline,{...p,salary:12000000}),/conflict/)
- assert.equal(fresh,[...map.values()][0])
-})
 test('partial payment is remaining liability but in-period obligation is not silently removed',()=>{
  const p=example()
  const partial={...p.bills[0],paidAmount:500000}
@@ -78,4 +70,10 @@ test('unfunded obligations carry to next month before card repayment and new sav
  assert.equal(feb.arrearsPayment,1_000_000);assert.equal(feb.cardPayment,0)
  assert.equal(mar.arrears,1_000_000);assert.equal(apr.arrears,0);assert.equal(apr.cardPayment,0)
  assert.equal(may.cardPayment,1_000_000)
+})
+test('known minimum due is funded before reserve, without double-counting principal',()=>{
+ const p={...blankPlan('2027-01-01'),goalMode:'wedding' as const,salary:3_000_000,buffer:2_000_000,cardBalance:10_000_000,cardApr:39.4,cardMinimum:1_000_000,cardMinimumDue:'2027-01-10',weddingDate:'2027-12-01',budgets:[{id:'a',name:'Sinh hoạt',group:'fixed' as const,cap:2_000_000,previous:null}]}
+ const r=forecast(p).rows[0]
+ assert.equal(r.cardPayment,1_000_000);assert.equal(r.minimumPaid,1_000_000);assert.equal(r.bufferContribution,0);assert.equal(r.cardClosing,9_328_333)
+ const s=forecast({...p,salary:2_500_000}).rows[0];assert.equal(s.minimumShortfall,500_000);assert.equal(s.bufferContribution,0);assert.ok(forecast({...p,salary:2_500_000}).shortfall)
 })

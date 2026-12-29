@@ -23,3 +23,8 @@ test('debt summarizes remaining partial payment, excludes estimate from overdue 
  ],'2027-01-04')
  assert.equal(r.remaining,345);assert.deepEqual(r.overdue.map(b=>b.id),['1']);assert.deepEqual(r.next7.map(b=>b.id),['3']);assert.deepEqual(r.groups.find(g=>g.name==='A'),{name:'A',remaining:275,count:2})
 })
+test('stable budget identity survives category rename; retired ID remains outside',()=>{
+ const budget=[{id:'a',name:'Điện mới',group:'fixed' as const,cap:100,previous:null}]
+ const all:Transaction[]=[{id:'x',type:'expense',category:'Điện cũ',budgetId:'a',amount:70,date:'2027-01-01'},{id:'y',type:'expense',category:'Điện mới',budgetId:'deleted',amount:20,date:'2027-01-01'}]
+ const r=budgetReport(budget,all,'2027-01');assert.equal(r.matched,70);assert.equal(r.outsideTotal,20)
+})

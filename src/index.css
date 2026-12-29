@@ -334,3 +334,15 @@ dialog.confirm form{display:flex;justify-content:flex-end;gap:8px}
  .transactions-list .number{font-size:.86rem}
  .transactions-list .item>.remove{padding:4px}
 }
+.storage-gate{max-width:640px;margin:8vh auto;padding:16px}
+.data-center{margin-top:14px}
+.history-list{max-height:580px;overflow:auto}
+.debt-table{min-width:1050px}.budget-table{min-width:900px}
+@media(max-width:620px){
+ .budget-table td:nth-child(5){--cell-label:"Ngày chi (0 = chưa rõ)"}.budget-table td:nth-child(6){--cell-label:"Thực chi"}.budget-table td:nth-child(7){--cell-label:"Còn / vượt"}
+ .debt-table td:nth-child(4){--cell-label:"Đã trả trước sổ"}.debt-table td:nth-child(5){--cell-label:"Ghi trong sổ"}.debt-table td:nth-child(6){--cell-label:"Còn lại"}.debt-table td:nth-child(7){--cell-label:"Trạng thái"}
+ .wedding-table td:nth-child(4){--cell-label:"Thực chi trước sổ"}.wedding-table td:nth-child(5){--cell-label:"Ghi trong sổ"}
+ .history-list .item{flex-wrap:wrap}
+}
+.storage-warning{padding:9px 16px;background:var(--warning-bg);color:var(--warning-text);font-size:.87rem}
+@media(max-width:620px){.editor-table.debt-table,.editor-table.budget-table{min-width:0}}

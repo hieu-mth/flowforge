@@ -15,8 +15,9 @@ export function savingsHistory(transactions: Transaction[], currentMonth: string
 
 /** Tiết kiệm trung bình của tối đa 3 tháng đã kết thúc; null nếu chưa có dữ liệu */
 export function averageSaving(history: { month: string; balance: number }[], currentMonth: string): number | null {
-  const done = history.filter((r) => r.month < currentMonth).slice(-3)
-  return done.length ? Math.round(done.reduce((sum, r) => sum + r.balance, 0) / done.length) : null
+  const months=[-3,-2,-1].map(d=>shiftMonth(currentMonth,d));const done=months.map(month=>history.find(r=>r.month===month));
+  if(done.some(r=>r===undefined))return null
+  return Math.round(done.reduce((sum,r)=>sum+(r?.balance??0),0)/3)
 }
 
 /**

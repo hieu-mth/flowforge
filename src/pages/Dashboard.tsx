@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import type { Transaction } from '../types/transaction'
 import { Insights } from '../features/planning/Insights'
-import { allocateGoals, averageSaving, savingsHistory } from '../features/planning/savings'
+import { allocateGoals, savingsHistory } from '../features/planning/savings'
 import { isGoal } from '../features/planning/models'
 import { Budget } from '../features/transactions/Budget'
 import { CategoryChart } from '../features/transactions/CategoryChart'
@@ -9,7 +9,8 @@ import { TransactionList } from '../features/transactions/TransactionList'
 import { TrendChart } from '../features/transactions/TrendChart'
 import { expenseByCategory, monthlyTotals } from '../features/transactions/calculations'
 import { formatCurrency } from '../utils/formatCurrency'
-import { readNumber } from '../utils/storedNumber'
+import {useLedger} from '../features/storage/useLedger'
+import {budgetReport} from '../features/finance/overview'
 import { shiftMonth, today } from '../utils/date'
 import { useStoredList } from '../utils/useStored'
 
@@ -38,10 +39,11 @@ export function Dashboard({ all, month }: Props) {
   const visible = all.filter((t) => t.date.startsWith(month))
   const recent = [...visible].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
   const now = today().slice(0, 7)
-  const opening = readNumber('flowforge.opening')
+  const {doc}=useLedger()
+  const opening=doc.data.opening
   const history = savingsHistory(all, now, opening)
   const total = history.at(-1)?.total ?? opening
-  const allocated = allocateGoals(goals.items, total, averageSaving(history, now), now)
+  const allocated = allocateGoals(goals.items,doc.data.otherGoalCash??0,null,now)
 
   const cards = [
     { label: 'Tiết kiệm trong tháng', icon: Wallet, value: current.balance, delta: <Delta now={current.balance} before={previous.balance} goodWhenUp />, main: true },
@@ -69,7 +71,7 @@ export function Dashboard({ all, month }: Props) {
 
       <div className="grid wide">
         <section className="card">
-          <h2>Dòng tiền 6 tháng</h2>
+          <div className="heading"><h2>Dòng tiền 6 tháng</h2><a href="#/thong-ke">Thống kê chi tiết →</a></div>
           <TrendChart rows={rows} />
         </section>
         <CategoryChart data={expenseByCategory(visible)} />
@@ -81,7 +83,7 @@ export function Dashboard({ all, month }: Props) {
           <p><a href="#/giao-dich">Xem tất cả giao dịch →</a></p>
         </div>
         <div>
-          <Budget spent={current.expense} />
+          <Budget spent={doc.data.plan?budgetReport(doc.data.plan.budgets,all,month).matched:current.expense} />
           <section className="card">
             <h2>Mục tiêu</h2>
             {goals.items.length === 0 && <p className="empty">Chưa có mục tiêu nào.</p>}

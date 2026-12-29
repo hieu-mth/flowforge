@@ -1,3 +1,4 @@
+import {isCalendarDate} from '../../utils/date.ts'
 import type { Transaction } from '../../types/transaction.ts'
 
 export function summarize(transactions: Transaction[]) {
@@ -25,14 +26,20 @@ export function isTransaction(value: unknown): value is Transaction {
   if (typeof value !== 'object' || value === null) return false
   const t = value as Record<string, unknown>
   return (
-    typeof t.id === 'string' &&
+    typeof t.id === 'string' && t.id.trim().length>0 && t.id.length<=160 &&
     (t.type === 'income' || t.type === 'expense') &&
     Number.isSafeInteger(t.amount) &&
-    (t.amount as number) > 0 &&
-    typeof t.category === 'string' &&
-    typeof t.date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(t.date) &&
-    (t.note === undefined || typeof t.note === 'string')
+    (t.amount as number) > 0 && (t.amount as number)<=1e12 &&
+    typeof t.category === 'string' && t.category.trim().length>0 && t.category.length<=1000 &&
+    isCalendarDate(t.date) &&
+    (t.budgetId===undefined||(t.type==='expense'&&typeof t.budgetId==='string'&&t.budgetId.length>0)) &&
+    (t.note === undefined || (typeof t.note === 'string'&&t.note.length<=1000)) &&
+    (t.recurringId===undefined || (t.type==='expense'&&typeof t.recurringId==='string'&&t.recurringId.length>0)) &&
+    (t.debtId===undefined || (t.type==='expense'&&typeof t.debtId==='string'&&t.debtId.length>0)) &&
+    (t.cardPayment===undefined||(t.type==='expense'&&t.cardPayment===true)) &&
+    (t.weddingId===undefined||(t.type==='expense'&&typeof t.weddingId==='string'&&t.weddingId.length>0)) &&
+    (t.goldPurchaseId===undefined||(t.type==='expense'&&typeof t.goldPurchaseId==='string'&&t.goldPurchaseId.length>0)) &&
+    [t.debtId,t.cardPayment,t.weddingId,t.goldPurchaseId].filter(v=>v!==undefined).length<=1
   )
 }
 
