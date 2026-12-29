@@ -17,7 +17,7 @@ const PAGES: [string, LucideIcon, string][] = [
   ['#/giao-dich', ReceiptText, 'Giao dịch'],
   ['#/thong-ke', ChartColumn, 'Thống kê'],
   ['#/ke-hoach', CalendarClock, 'Kế hoạch'],
-  ['#/muc-tieu', Target, 'Mục tiêu'],
+  ['#/muc-tieu', Target, 'Tiết kiệm'],
 ]
 
 function subscribe(onChange: () => void) {
@@ -78,7 +78,7 @@ function App() {
       {page === '#/giao-dich' && <Transactions all={items} visible={visible} onSave={upsert} onRemove={remove} />}
       {page === '#/thong-ke' && <Statistics all={items} month={month} />}
       {page === '#/ke-hoach' && <Plan month={month} visible={visible} onAdd={(input) => upsert({ ...input, id: crypto.randomUUID() })} />}
-      {page === '#/muc-tieu' && <Goals />}
+      {page === '#/muc-tieu' && <Goals all={items} />}
       </main>
       <dialog ref={dialog} {...{ closedby: 'any' }} aria-label="Thêm giao dịch">
         <TransactionForm
