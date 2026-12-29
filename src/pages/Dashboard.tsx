@@ -1,5 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import type { Transaction } from '../types/transaction'
+import { Insights } from '../features/planning/Insights'
+import { allocateGoals, averageSaving, savingsHistory } from '../features/planning/savings'
 import { isGoal } from '../features/planning/models'
 import { Budget } from '../features/transactions/Budget'
 import { CategoryChart } from '../features/transactions/CategoryChart'
@@ -7,7 +9,8 @@ import { TransactionList } from '../features/transactions/TransactionList'
 import { TrendChart } from '../features/transactions/TrendChart'
 import { expenseByCategory, monthlyTotals } from '../features/transactions/calculations'
 import { formatCurrency } from '../utils/formatCurrency'
-import { shiftMonth } from '../utils/date'
+import { readNumber } from '../utils/storedNumber'
+import { shiftMonth, today } from '../utils/date'
 import { useStoredList } from '../utils/useStored'
 
 interface Props {
@@ -34,13 +37,17 @@ export function Dashboard({ all, month }: Props) {
   const previous = rows[4]
   const visible = all.filter((t) => t.date.startsWith(month))
   const recent = [...visible].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
-  const saved = goals.items.reduce((sum, g) => sum + g.saved, 0)
+  const now = today().slice(0, 7)
+  const opening = readNumber('flowforge.opening')
+  const history = savingsHistory(all, now, opening)
+  const total = history.at(-1)?.total ?? opening
+  const allocated = allocateGoals(goals.items, total, averageSaving(history, now), now)
 
   const cards = [
-    { label: 'Số dư trong tháng', icon: Wallet, value: current.balance, delta: <Delta now={current.balance} before={previous.balance} goodWhenUp />, main: true },
+    { label: 'Tiết kiệm trong tháng', icon: Wallet, value: current.balance, delta: <Delta now={current.balance} before={previous.balance} goodWhenUp />, main: true },
     { label: 'Tổng thu', icon: ArrowDownLeft, value: current.income, delta: <Delta now={current.income} before={previous.income} goodWhenUp /> },
     { label: 'Tổng chi', icon: ArrowUpRight, value: current.expense, delta: <Delta now={current.expense} before={previous.expense} goodWhenUp={false} /> },
-    { label: 'Đã để dành cho mục tiêu', icon: PiggyBank, value: saved, delta: <small>{goals.items.length} mục tiêu</small> },
+    { label: 'Tổng tiết kiệm', icon: PiggyBank, value: total, delta: <small>Cộng dồn đến hôm nay</small> },
   ]
 
   return (
@@ -57,6 +64,8 @@ export function Dashboard({ all, month }: Props) {
           </div>
         ))}
       </section>
+
+      {month === now && <Insights all={all} />}
 
       <div className="grid wide">
         <section className="card">
@@ -76,14 +85,14 @@ export function Dashboard({ all, month }: Props) {
           <section className="card">
             <h2>Mục tiêu</h2>
             {goals.items.length === 0 && <p className="empty">Chưa có mục tiêu nào.</p>}
-            {goals.items.slice(0, 3).map((g) => (
-              <div className="goal" key={g.id}>
+            {allocated.slice(0, 3).map(({ goal, saved }) => (
+              <div className="goal" key={goal.id}>
                 <div className="heading">
-                  <span>{g.name}</span>
-                  <small>{Math.floor(Math.min(g.saved / g.target, 1) * 100)}%</small>
+                  <span>{goal.name}</span>
+                  <small>{Math.floor((saved / goal.target) * 100)}%</small>
                 </div>
                 <div className="track">
-                  <div className="bar" style={{ width: `${Math.min(g.saved / g.target, 1) * 100}%` }} />
+                  <div className="bar" style={{ width: `${(saved / goal.target) * 100}%` }} />
                 </div>
               </div>
             ))}
