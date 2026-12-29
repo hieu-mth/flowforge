@@ -9,4 +9,6 @@ export interface Transaction {
   /** Định dạng YYYY-MM-DD */
   date: string
   note?: string
+  /** Có giá trị khi được ghi từ khoản định kỳ */
+  recurringId?: string
 }
