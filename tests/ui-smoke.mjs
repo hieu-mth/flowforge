@@ -37,16 +37,19 @@ try{
  await page.reload();await page.getByRole('textbox',{name:'Trần Điện',exact:true}).fill('600000')
  await page.getByRole('button',{name:'Hủy thay đổi',exact:true}).click()
  await page.getByRole('dialog').getByRole('button',{name:'Hủy thay đổi',exact:true}).click()
+ await page.getByText('Đã bỏ bản nháp.',{exact:true}).waitFor()
  assert.equal(await page.getByRole('textbox',{name:'Trần Điện',exact:true}).inputValue(),'550.000')
  await page.getByRole('button',{name:'Thêm giao dịch',exact:true}).click()
  await page.getByRole('dialog').getByRole('textbox',{name:'Số tiền'}).fill('110000')
  await page.getByRole('dialog').getByRole('button',{name:'Điện',exact:true}).click()
  await page.getByRole('dialog').getByRole('button',{name:'Thêm khoản chi',exact:true}).click()
+ await page.locator('.budget-table').getByText('110.000',{exact:false}).waitFor()
  assert.ok((await page.locator('.budget-table tbody tr').first().innerText()).includes('110.000'))
  await go(...routes[6]);await page.getByRole('combobox',{name:'Danh mục'}).selectOption('Điện')
  await page.getByRole('button',{name:'Sửa Điện',exact:true}).click()
  await page.getByRole('dialog').getByRole('textbox',{name:'Số tiền'}).fill('120000')
  await page.getByRole('dialog').getByRole('button',{name:'Lưu thay đổi',exact:true}).click()
+ await page.locator('.transactions-list').getByText('120.000',{exact:false}).waitFor()
  assert.ok((await page.locator('.transactions-list').innerText()).includes('120.000'))
  await go(...routes[3]);assert.equal(await page.locator('.forecast-table tbody tr').count(),12)
  await page.getByRole('button',{name:'36 tháng',exact:true}).click()
@@ -61,7 +64,7 @@ try{
  const download=await downloadPromise;assert.equal(JSON.parse(readFileSync(await download.path(),'utf8')).bills[0].paidAmount,250000)
  for(const width of [1920,1440,1024,768,390,320]){
    await page.setViewportSize({width,height:900})
-   for(const [hash,title] of routes){await go(hash,title);const s=await page.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));assert.ok(s.w<=s.v+1,`Unexpected body overflow ${hash} ${width}: ${s.w}`)}
+   for(const [hash,title] of routes){await go(hash,title);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const s=await page.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));assert.ok(s.w<=s.v+1,`Unexpected body overflow ${hash} ${width}: ${s.w}`)}
    console.log('All 11 pages fit viewport',width)
  }
  await page.setViewportSize({width:390,height:844});await go(...routes[0])
