@@ -140,3 +140,12 @@ export function readPlan(): FinancePlan | null {
   if (!isFinancePlan(parsed)) throw new Error('Dữ liệu kế hoạch không hợp lệ')
   return parsed
 }
+
+/** Compare the raw persisted snapshot to prevent silent overwrites from another tab. */
+export function persistPlan(storage: Pick<Storage, 'getItem' | 'setItem'>, expected: string | null, next: FinancePlan): string {
+  if (!isFinancePlan(next)) throw new Error('invalid')
+  if (storage.getItem(PLAN_KEY) !== expected) throw new Error('conflict')
+  const raw = JSON.stringify(next)
+  storage.setItem(PLAN_KEY, raw)
+  return raw
+}

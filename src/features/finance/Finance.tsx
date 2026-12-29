@@ -1,6 +1,6 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { ArrowDownToLine, CalendarRange, CircleAlert, CreditCard, Gem, Landmark, ListChecks, PiggyBank, Plus, ShieldCheck, SlidersHorizontal, Trash2, Upload, Wallet } from 'lucide-react'
-import { blankPlan, budgetTotals, forecast, isFinancePlan, PLAN_KEY, readPlan, type FinancePlan, type Bill, type BudgetLine, type WeddingLine, type GoldPurchase } from './model'
+import { blankPlan, budgetTotals, forecast, isFinancePlan, PLAN_KEY, persistPlan, readPlan, type FinancePlan, type Bill, type BudgetLine, type WeddingLine, type GoldPurchase } from './model'
 import { MoneyInput } from '../transactions/MoneyInput'
 import { formatCurrency as money } from '../../utils/formatCurrency'
 import { today } from '../../utils/date'
@@ -38,13 +38,15 @@ function download(p:FinancePlan){
  const a=document.createElement('a');a.href=url;a.download='flowforge-ke-hoach-rieng-tu.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 export function Finance({all,month}:{all:Transaction[];month:string}){
- const [initial]=useState(()=>{try{return {data:readPlan(),error:''}}catch{return {data:null,error:'Không đọc được kế hoạch đã lưu. Hãy khôi phục từ bản sao; dữ liệu cũ chưa bị ghi đè.'}}})
+ const [initial]=useState(()=>{let raw:string|null=null;try{raw=localStorage.getItem(PLAN_KEY);return {data:readPlan(),raw,error:''}}catch{return {data:null,raw,error:'Không đọc được kế hoạch đã lưu. Hãy khôi phục từ bản sao; dữ liệu cũ chưa bị ghi đè.'}}})
+ const baseline=useRef(initial.raw)
  const [p,setPlan]=useState<FinancePlan|null>(initial.data)
  const [saved,setSaved]=useState(initial.data?JSON.stringify(initial.data):'')
  const [tab,setTab]=useState<Tab>('overview')
  const [notice,setNotice]=useState(initial.error)
  const [importing,setImporting]=useState(false)
  const dirty=p!==null&&JSON.stringify(p)!==saved
+ useEffect(()=>{const changed=(e:StorageEvent)=>{if(e.key===PLAN_KEY||e.key===null)setNotice('Dữ liệu kế hoạch đã thay đổi ở tab khác. Hãy tải lại trang; nếu đang sửa, tải bản sao trước.')};window.addEventListener('storage',changed);return()=>window.removeEventListener('storage',changed)},[])
  useEffect(()=>{
   if(!dirty)return
   const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''}
@@ -53,8 +55,8 @@ export function Finance({all,month}:{all:Transaction[];month:string}){
  function set<K extends keyof FinancePlan>(key:K,value:FinancePlan[K]){setPlan(old=>old?{...old,[key]:value}:old);setNotice('')}
  function save(value=p){
   if(!value||!isFinancePlan(value)){setNotice('Kiểm tra lại tên, ngày, số tiền và các khoản trùng trước khi lưu.');return false}
-  try{const json=JSON.stringify(value);localStorage.setItem(PLAN_KEY,json);setSaved(json);setPlan(value);setNotice('Đã lưu kế hoạch trên trình duyệt này.');return true}
-  catch{setNotice('Không lưu được. Hãy tải bản sao trước khi đóng trang.');return false}
+  try{const json=persistPlan(localStorage,baseline.current,value);baseline.current=json;setSaved(json);setPlan(value);setNotice('Đã lưu kế hoạch trên trình duyệt này.');return true}
+  catch(error){setNotice(error instanceof Error&&error.message==='conflict'?'Kế hoạch đã thay đổi ở tab khác. Tải bản sao bản đang sửa rồi tải lại trang trước khi lưu tiếp.':'Không lưu được. Hãy tải bản sao trước khi đóng trang.');return false}
  }
  async function restore(e:ChangeEvent<HTMLInputElement>){
   const file=e.target.files?.[0];e.target.value='';if(!file)return

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {blankPlan,forecast,isFinancePlan,weddingTotals} from '../src/features/finance/model.ts'
+import {blankPlan,forecast,isFinancePlan,weddingTotals,persistPlan} from '../src/features/finance/model.ts'
 function example(){
  const p=blankPlan('2027-01-01')
  return {...p,salary:10000000,bonus:4000000,bonusMonth:'2027-01',weddingDate:'2027-04-15',buffer:1000000,
@@ -49,4 +49,13 @@ test('no automatic minimum-payment deduction and target mode stays unchanged on 
  const before=forecast(p);p.cardMinimumConfirmed=true;p.wedding[0].actual=2000000
  assert.equal(forecast(p).rows[0].cardPayment,before.rows[0].cardPayment)
  assert.equal(forecast(p).weddingFund,before.weddingFund)
+})
+
+test('stale plan tab cannot overwrite newer saved state',()=>{
+ const map=new Map<string,string>()
+ const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}}
+ const p=example();const baseline=persistPlan(storage,null,p)
+ const changed={...p,salary:11000000};const fresh=persistPlan(storage,baseline,changed)
+ assert.throws(()=>persistPlan(storage,baseline,{...p,salary:12000000}),/conflict/)
+ assert.equal(fresh,[...map.values()][0])
 })
