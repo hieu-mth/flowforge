@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import type { Transaction } from '../../types/transaction'
+import { confirmDialog } from '../../utils/confirmDialog'
 import { formatCurrency } from '../../utils/formatCurrency'
 import { CategoryIcon } from './CategoryIcon'
 
@@ -46,8 +47,8 @@ export function TransactionList({ transactions, onRemove, onEdit, title = 'Giao 
                     type="button"
                     className="remove"
                     aria-label={`Xóa ${t.category} ${formatCurrency(t.amount)}`}
-                    onClick={() => {
-                      if (confirm(`Xóa giao dịch ${t.category} ${formatCurrency(t.amount)}?`)) onRemove(t.id)
+                    onClick={async () => {
+                      if (await confirmDialog({ title: 'Xóa giao dịch', message: `Xóa ${t.category} ${formatCurrency(t.amount)}?` })) onRemove(t.id)
                     }}
                   >
                     <Trash2 size={16} aria-hidden="true" />
