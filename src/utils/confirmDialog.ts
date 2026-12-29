@@ -6,6 +6,8 @@ interface Options {
   hideCancel?: boolean
 }
 
+let dialogId = 0
+
 /** Hộp thoại xác nhận dùng <dialog>; trả về true khi người dùng đồng ý */
 export function confirmDialog({ title, message, confirmText = 'Xóa', hideCancel }: Options): Promise<boolean> {
   const dialog = document.createElement('dialog')
@@ -13,8 +15,12 @@ export function confirmDialog({ title, message, confirmText = 'Xóa', hideCancel
 
   const heading = document.createElement('h2')
   heading.textContent = title
+  heading.id = `confirm-title-${++dialogId}`
+  dialog.setAttribute('aria-labelledby',heading.id)
   const text = document.createElement('p')
   text.textContent = message
+  text.id = `confirm-text-${dialogId}`
+  dialog.setAttribute('aria-describedby',text.id)
 
   // method="dialog": bấm nút sẽ đóng hộp thoại và gán returnValue
   const form = document.createElement('form')
