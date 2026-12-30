@@ -12,7 +12,7 @@ const url='http://127.0.0.1:'+port
 const duplicate=await createServer({server:{host:'127.0.0.1',port}})
 try{await assert.rejects(()=>duplicate.listen(),/already in use|in use/i)}finally{await duplicate.close()}
 console.log('Busy port fails instead of opening a new storage origin')
-const browser=await chromium.launch(process.env.FLOWFORGE_CHROMIUM?{executablePath:process.env.FLOWFORGE_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process']}:{})
+const browser=await chromium.launch((process.env.FINORA_CHROMIUM??process.env.FLOWFORGE_CHROMIUM)?{executablePath:process.env.FINORA_CHROMIUM??process.env.FLOWFORGE_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process']}:{})
 try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true})
  const page=await ctx.newPage();page.setDefaultTimeout(20000)

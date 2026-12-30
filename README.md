@@ -1,6 +1,6 @@
-# FlowForge · Tài chính cá nhân
+# Finora · Tài chính cá nhân
 
-Quản lý tài chính local-first bằng React/TypeScript/Vite. Dữ liệu không nằm trong repository và không gửi lên máy chủ.
+Finora (trước đây là FlowForge) là ứng dụng quản lý tài chính local-first bằng React/TypeScript/Vite. Dữ liệu không nằm trong repository và không gửi lên máy chủ.
 
 ## Chạy
 ```sh
@@ -16,7 +16,7 @@ Node.js 24. Mở đúng địa chỉ và profile trình duyệt đã dùng trư�
 Vite bật strict port: nếu cổng đang dùng bị chiếm, dừng bản cũ và khởi động lại đúng cổng (ví dụ `npm run dev -- --port 5173 --strictPort`; thay 5173 bằng cổng trước đây). Đổi cổng, tên máy localhost/127.0.0.1 hoặc profile có thể mở một kho khác, không có nghĩa là mất dữ liệu. Trước nâng cấp, xuất bản sao riêng tư ngoài trình duyệt. Sau nâng cấp, kiểm tra một giao dịch, một số dư và một tổng dự báo rồi mới chuyển Sheets sang chỉ đọc.
 
 ## Thiết lập, di trú, sao lưu
-- Bản mới mở kho IndexedDB lưu tài liệu schema 2; tự di trú các khóa localStorage cũ một lần, giữ nguyên bản dữ liệu gốc. Nếu dữ liệu cũ sai định dạng, dừng và cung cấp tải dữ liệu gốc/khôi phục từ bản hợp lệ, không lọc bỏ bản ghi.
+- Đổi tên không đổi địa chỉ trình duyệt, tên kho IndexedDB `flowforge-finance`, khóa localStorage `flowforge.*` hay schema. Bản sao cũ vẫn nhập được. Bản mới mở kho IndexedDB lưu tài liệu schema 2; tự di trú các khóa localStorage cũ một lần, giữ nguyên bản dữ liệu gốc. Nếu dữ liệu cũ sai định dạng, dừng và cung cấp tải dữ liệu gốc/khôi phục từ bản hợp lệ, không lọc bỏ bản ghi.
 - Dữ liệu chính được cập nhật trong giao dịch IndexedDB nguyên tử; bản sao theo ngày khi mở app là bổ sung, lỗi dung lượng không ngăn đọc/xuất bản chính hợp lệ. Khi một thay đổi không ghi được cả dữ liệu và lịch sử, không ghi đè bản trước; cập nhật đa tab được đồng bộ qua BroadcastChannel và khi lấy lại focus. Sửa cùng bản ghi đã thay đổi ở tab khác bị từ chối. Không chạy song song phiên bản cũ.
 - Trang Dữ liệu & sao lưu có xuất JSON v2, xem số lượng trước khi khôi phục, lịch sử tối đa 20 bản trước đổi và 7 bản theo ngày (giảm theo dung lượng). Bản sao nội bộ chỉ tồn tại trong trình duyệt và khi app được mở/sử dụng; không thay thế backup ngoài thiết bị. File xuất chứa dữ liệu tài chính, không gửi công khai. Không có đồng bộ đa thiết bị tự động. Có thể yêu cầu trình duyệt lưu bền vững trong Data Center; quyền này không chống được việc xóa dữ liệu thủ công.
 - File JSON trên 20 MB cần xác nhận trước khi đọc (có thể cần nhiều bộ nhớ), không bị từ chối chỉ vì dung lượng; xác minh schema và xem trước trước khi ghi. File kế hoạch phiên bản 1 vẫn nạp riêng ở Tổng quan hoặc Dữ liệu; toàn bộ dữ liệu cũ v1 cũng nhập qua Data Center với xem trước. Kế hoạch thay thế không làm mất nhật ký, và ràng buộc liên kết phải hợp lệ.

@@ -18,7 +18,7 @@ async function isolatedOrigin(){const s=await createServer({server:{host:'127.0.
 try{
  await server.listen()
  const port=server.httpServer.address().port
- browser=await chromium.launch(process.env.FLOWFORGE_CHROMIUM?{executablePath:process.env.FLOWFORGE_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process']}:{})
+ browser=await chromium.launch((process.env.FINORA_CHROMIUM??process.env.FLOWFORGE_CHROMIUM)?{executablePath:process.env.FINORA_CHROMIUM??process.env.FLOWFORGE_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process']}:{})
  const context=await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:'reduce',colorScheme:'light',acceptDownloads:true})
  const page=await context.newPage()
  page.setDefaultTimeout(20000)
@@ -26,6 +26,7 @@ try{
  const go=async(hash,title)=>{await page.evaluate(h=>location.hash=h,hash);await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor()}
  await page.goto('http://127.0.0.1:'+port)
  await page.getByRole('heading',{name:'Bắt đầu quản lý tài chính'}).waitFor()
+ assert.equal(await page.title(),'Finora · Tài chính cá nhân');assert.equal(await page.locator('.sidebar .brand').innerText(),'Finora\nTÀI CHÍNH CÁ NHÂN')
  await page.locator('main input[type=file]').setInputFiles({name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))})
  await page.locator('.goal-panel').waitFor()
  const expected=new Intl.NumberFormat('vi-VN').format(forecast(plan).weddingFund)
@@ -64,7 +65,7 @@ try{
  await page.getByText('File không hợp lệ',{exact:false}).waitFor()
  assert.deepEqual(await readDocument(page),prior)
  const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Tải kế hoạch JSON',exact:true}).click()
- const download=await downloadPromise;assert.equal(JSON.parse(readFileSync(await download.path(),'utf8')).bills[0].paidAmount,250000)
+ const download=await downloadPromise;assert.equal(download.suggestedFilename(),'finora-ke-hoach-rieng-tu.json');assert.equal(JSON.parse(readFileSync(await download.path(),'utf8')).bills[0].paidAmount,250000)
  console.log('Core draft, transaction, forecast and private plan checks passed')
  // Full restore validates all fields before any mutation.
  const invalid=structuredClone(await readDocument(page));invalid.data.transactions.push({id:'invalid',type:'expense',amount:1,date:'2027-99-99',category:'Test'})
@@ -130,7 +131,7 @@ try{
    for(const [hash,title] of routes){await go(hash,title);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const s=await page.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));assert.ok(s.w<=s.v+1,`Unexpected body overflow ${hash} ${width}: ${s.w}`)}
    console.log('All '+routes.length+' pages fit viewport',width)
  }
- await page.setViewportSize({width:390,height:844});await go(...routes[0])
+ await page.setViewportSize({width:390,height:844});await go(...routes[0]);assert.equal(await page.locator('.mobile-nav .brand').innerText(),'Finora')
  await page.getByRole('combobox',{name:'Đi tới trang'}).selectOption('#/chi-phi')
  await page.getByRole('heading',{level:1,name:'Ngân sách chi phí',exact:true}).waitFor()
  assert.equal(await page.locator('.budget-table tbody tr').first().evaluate(e=>getComputedStyle(e).display),'grid')
@@ -159,11 +160,11 @@ try{
  const brokenContext=await browser.newContext({viewport:{width:1280,height:900}})
  await brokenContext.addInitScript(()=>{if(location.protocol.startsWith('http'))localStorage.setItem('flowforge.transactions','{invalid')})
  const broken=await brokenContext.newPage();await broken.goto(await isolatedOrigin())
- await broken.getByRole('heading',{name:'FlowForge · Kho dữ liệu'}).waitFor()
+ await broken.getByRole('heading',{name:'Finora · Kho dữ liệu'}).waitFor()
  await broken.getByRole('alert').waitFor();assert.equal(await broken.evaluate(()=>localStorage.getItem('flowforge.transactions')),'{invalid')
  await broken.getByLabel('Nhập bản sao hợp lệ để phục hồi').setInputFiles({name:'recovery.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(restoreDoc))})
  await broken.getByRole('dialog',{name:'Khôi phục kho dữ liệu'}).getByRole('button',{name:'Khôi phục',exact:true}).click()
  await broken.locator('.goal-panel').waitFor();assert.equal((await readDocument(broken)).data.otherGoalCash,765432)
  await brokenContext.close()
- assert.deepEqual(errors,[]);console.log('FlowForge browser smoke passed (migration, recovery, atomic concurrent writes, closed month, linked payments, forecast, responsive routes)')
+ assert.deepEqual(errors,[]);console.log('Finora browser smoke passed (migration, recovery, atomic concurrent writes, closed month, linked payments, forecast, responsive routes)')
 }finally{await browser?.close();for(const extra of extraServers)await extra.close();await server.close()}
