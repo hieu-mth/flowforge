@@ -1,5 +1,6 @@
 import {today} from '../../utils/date'
 import {emptyData,isDocument,isLedgerData,makeDocument,migrateLegacy,parseBackup,type LedgerData,type Document,type Snapshot,legacyKeys} from './schema.ts'
+// Stable historical identifier: FinPath must continue opening the original FlowForge ledger.
 const DB='flowforge-finance',STORE='state',HISTORY='history'
 const request=<T>(r:IDBRequest<T>)=>new Promise<T>((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
 const finished=(tx:IDBTransaction)=>new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Giao dịch lưu trữ đã hủy.'));tx.onerror=()=>reject(tx.error??Error('Lỗi lưu trữ.'))})

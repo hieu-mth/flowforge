@@ -6,6 +6,6 @@ export class RecoveryBoundary extends Component<{children:ReactNode},{failed:boo
  state={failed:false}
  static getDerivedStateFromError(){return {failed:true}}
  render(){if(!this.state.failed)return this.props.children
-  return <main className="storage-gate"><section className="card stack"><h1>FlowForge · Lỗi hiển thị</h1><p role="alert">Dữ liệu không tự bị xóa. Tải bản dữ liệu đã xác minh hoặc thử mở lại trang.</p><button onClick={()=>downloadJson('flowforge-backup-khoi-phuc.json',repository.get().doc)}>Tải bản sao hiện tại</button><button onClick={()=>location.reload()}>Mở lại FlowForge</button></section></main>
+  return <main className="storage-gate"><section className="card stack"><h1>FinPath · Lỗi hiển thị</h1><p role="alert">Dữ liệu không tự bị xóa. Tải bản dữ liệu đã xác minh hoặc thử mở lại trang.</p><button onClick={()=>downloadJson('finpath-backup-khoi-phuc.json',repository.get().doc)}>Tải bản sao hiện tại</button><button onClick={()=>location.reload()}>Mở lại FinPath</button></section></main>
  }
 }

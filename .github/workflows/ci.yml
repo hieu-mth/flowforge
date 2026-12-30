@@ -1,4 +1,4 @@
-name: FlowForge CI
+name: FinPath CI
 on:
   push:
   pull_request:

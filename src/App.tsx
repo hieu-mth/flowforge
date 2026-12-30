@@ -59,7 +59,7 @@ function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <a className="brand" href="#/"><span className="logo"><Wallet size={20} aria-hidden="true" /></span><span>FlowForge<small>PERSONAL FINANCE</small></span></a>
+        <a className="brand" href="#/"><span className="logo"><Wallet size={20} aria-hidden="true" /></span><span>FinPath<small>TÀI CHÍNH CÁ NHÂN</small></span></a>
         <nav className="menu" aria-label="Điều hướng chính">
           {GROUPS.map(group=><div className="menu-group" key={group.label}><p>{group.label}</p>{group.pages.map(({path,icon:Icon,label})=>(
             <a key={path} href={path} aria-current={page.path===path||(page.path==='#/thong-ke'&&path==='#/dong-tien')?'page':undefined}><Icon size={18} aria-hidden="true"/><span>{label}</span></a>
@@ -68,7 +68,7 @@ function App() {
         <div className="sidebar-footer"><ShieldCheck size={18}/><div><strong>Dữ liệu riêng tư</strong><small>Lưu trên thiết bị</small></div></div>
       </aside>
       <div className="mobile-nav">
-        <a className="brand" href="#/"><span className="logo"><Wallet size={18}/></span><span>FlowForge</span></a>
+        <a className="brand" href="#/"><span className="logo"><Wallet size={18}/></span><span>FinPath</span></a>
         <select aria-label="Đi tới trang" value={page.path==='#/thong-ke'?'#/dong-tien':page.path} onChange={e=>location.hash=e.target.value}>{GROUPS.map(g=><optgroup key={g.label} label={g.label}>{g.pages.map(p=><option key={p.path} value={p.path}>{p.label}</option>)}</optgroup>)}</select>
       </div>
       <main>
