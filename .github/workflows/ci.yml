@@ -1,4 +1,4 @@
-name: FlowForge CI
+name: Finora CI
 on:
   push:
   pull_request:

@@ -21,7 +21,7 @@ import {DebtView} from './views/DebtView'
 import {MonthsView} from './views/MonthsView'
 import {WeddingView} from './views/WeddingView'
 export type {FinanceTab} from './labels'
-function download(p:FinancePlan){downloadJson('flowforge-ke-hoach-rieng-tu.json',p)}
+function download(p:FinancePlan){downloadJson('finora-ke-hoach-rieng-tu.json',p)}
 export function Finance({all,month,tab,visible,onNavigate}:{all:Transaction[];month:string;tab:FinanceTab;visible:boolean;onNavigate:(tab:FinanceTab)=>void}){
  const {doc}=useLedger()
  const current=doc.data.plan
@@ -67,7 +67,7 @@ export function Finance({all,month,tab,visible,onNavigate}:{all:Transaction[];mo
    if(!isFinancePlan(raw))throw Error()
    if(p&&!await confirmDialog({title:'Nhập kế hoạch tài chính',message:'Thay thế kế hoạch đang có? Giao dịch thực tế không bị thay đổi.',confirmText:'Thay thế'}))return
    if(await save(raw))onNavigate('overview')
-  }catch{setNotice('File không hợp lệ hoặc không đúng định dạng kế hoạch FlowForge. Dữ liệu cũ được giữ nguyên.')}
+  }catch{setNotice('File không hợp lệ hoặc không đúng định dạng kế hoạch Finora. Dữ liệu cũ được giữ nguyên.')}
   finally{setImporting(false)}
  }
  if(!visible)return null
